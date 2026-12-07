@@ -48,7 +48,7 @@
   .num { font-variant-numeric: tabular-nums; }
 
   /* Afiche grande a la izquierda (con la restricción debajo); precio y funciones a la derecha */
-  .tarjeta { display: grid; grid-template-columns: 168px 1fr; column-gap: 20px; align-items: start; padding: 4px 0; }
+  .tarjeta { display: grid; grid-template-columns: minmax(180px, 34%) 1fr; column-gap: 24px; align-items: start; padding: 4px 0; }
   .izquierda { display: flex; flex-direction: column; gap: 8px; }
   .derecha { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 
@@ -98,7 +98,7 @@
 
   /* Celular: afiche más chico, misma distribución */
   @media (max-width: 480px) {
-    .tarjeta { grid-template-columns: 104px 1fr; column-gap: 14px; }
+    .tarjeta { grid-template-columns: 40% 1fr; column-gap: 14px; }
     .dia-nombre { min-width: 48px; }
   }
 </style>
