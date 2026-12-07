@@ -7,10 +7,10 @@ Servidor MCP para consultar cartelera, funciones y precios de **Cinemark Chile**
 | Herramienta | Qué hace |
 |---|---|
 | `listar_cines` | Cines con id, ciudad y dirección (filtro opcional `buscar`) |
-| `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id` |
+| `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id`, con `restriccion` (etiqueta RESTRICCIÓN de la distribuidora) |
 | `funciones` | Horarios de una película en uno o varios cines, con butacas disponibles |
 | `precios` | Precios de las entradas de una función, en pesos (total, sin cargo y cargo por servicio) |
-| `comparar_precios` | Película + ciudad + fecha → todos los cines ordenados por precio, con tarjeta visual (MCP App) |
+| `comparar_precios` | Película + ciudad + fecha → todos los cines ordenados por precio, con tarjeta visual (MCP App). Promos bancarias solo con `incluir_promos` |
 
 Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.
 

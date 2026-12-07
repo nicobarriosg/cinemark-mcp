@@ -15,14 +15,14 @@
     --color-text-tertiary: light-dark(#8a877f, #8e8a81);
     --color-border-primary: light-dark(#dedbd3, #3b3936);
     --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --border-radius-md: 10px;
 
     --butaca: light-dark(#a3122f, #ff6b81);
     --butaca-suave: light-dark(#a3122f14, #ff6b8122);
     --oro: light-dark(#8a6400, #f2c14e);
-    --oro-suave: light-dark(#f2c14e33, #f2c14e22);
     --libre: light-dark(#2f7d4f, #6fd394);
-    --medio: light-dark(#b07400, #f2b84b);
+    --libre-suave: light-dark(#2f7d4f17, #6fd39420);
+    --medio: light-dark(#a86a00, #f2b84b);
+    --medio-suave: light-dark(#f2b84b2e, #f2b84b22);
     --lleno: light-dark(#b3261e, #ff8a80);
   }
   * { box-sizing: border-box; }
@@ -32,89 +32,82 @@
     color: var(--color-text-primary);
     font-size: 14px;
     line-height: 1.45;
-    padding: 4px 2px 8px;
+    padding: 4px 2px 6px;
   }
   .num { font-variant-numeric: tabular-nums; }
 
-  /* Cabecera de la película */
-  .cabecera { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-bottom: 14px; }
+  /* Dos columnas: afiche a la izquierda, información y precios a la derecha */
+  .tarjeta {
+    display: grid; grid-template-columns: 148px 1fr; column-gap: 20px; align-items: start;
+    grid-template-areas: "afiche info" "afiche lista";
+  }
+  .columna-afiche { grid-area: afiche; position: sticky; top: 8px; }
+  .info { grid-area: info; min-width: 0; }
+  .lista { grid-area: lista; min-width: 0; }
   .poster {
-    width: 58px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover;
-    background: var(--color-background-secondary); box-shadow: 0 1px 0 var(--color-border-primary);
+    display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px;
+    background: var(--color-background-secondary);
+    box-shadow: 0 0 0 1px var(--color-border-primary);
   }
-  .titulo { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
-  .meta { margin: 3px 0 0; color: var(--color-text-secondary); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  .acciones { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-
-  button {
-    font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--color-border-primary);
-    background: var(--color-background-primary); color: var(--color-text-primary); padding: 5px 12px; font-size: 13px;
+  .comprar {
+    display: block; width: 100%; margin-top: 10px;
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 0; border-radius: 999px; padding: 7px 10px;
+    background: var(--butaca); color: #fff;
   }
-  button:focus-visible { outline: 2px solid var(--butaca); outline-offset: 2px; }
-  .comprar { background: var(--butaca); border-color: var(--butaca); color: #fff; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .comprar { color: #1f1e1d; } }
   :root[data-theme="dark"] .comprar { color: #1f1e1d; }
-  :root[data-theme="light"] .comprar { color: #fff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .comprar { color: #1f1e1d; } }
+  .comprar:focus-visible { outline: 2px solid var(--butaca); outline-offset: 2px; }
 
-  .orden { display: inline-flex; border: 1px solid var(--color-border-primary); border-radius: 999px; padding: 2px; }
-  .orden button { border: 0; padding: 3px 10px; background: transparent; color: var(--color-text-secondary); }
-  .orden button[aria-pressed="true"] { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 600; }
+  .titulo { margin: 0; font-size: 18px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  .meta { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; display: flex; flex-wrap: wrap; gap: 2px 12px; }
 
-  /* Entradas */
-  .entradas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .entrada {
-    --muesca: 9px;
-    position: relative; display: grid; grid-template-columns: 1fr auto;
-    background: var(--color-background-primary);
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--border-radius-md);
+  /* Restricción de distribuidora: el dato que decide qué descuentos sirven */
+  .restriccion {
+    margin-top: 10px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.35;
+    display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start;
   }
-  .entrada.top { border-color: var(--oro); box-shadow: 0 0 0 3px var(--oro-suave); }
-  .cuerpo { padding: 11px 14px 12px; min-width: 0; }
-  .cine { margin: 0; font-weight: 600; font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-  .formato { font-size: 12px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 1px 7px; border-radius: 4px; }
-  .marca-top { font-size: 12px; font-weight: 600; color: var(--oro); }
+  .restriccion::before { content: ""; width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; background: currentColor; }
+  .restriccion strong { font-weight: 650; color: var(--color-text-primary); }
+  .restriccion span { grid-column: 2; color: var(--color-text-secondary); }
+  .restriccion.si { background: var(--medio-suave); color: var(--medio); }
+  .restriccion.no { background: var(--libre-suave); color: var(--libre); }
 
-  .horarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  /* Lista de cines: precio grande con los horarios debajo */
+  .cines { list-style: none; margin: 14px 0 0; padding: 0; }
+  .cine { position: relative; padding: 12px 0 12px 14px; border-top: 1px dashed var(--color-border-primary); }
+  .cine::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--color-border-primary); }
+  .cine.top::before { background: var(--oro); }
+  .cine-nombre { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .formato { font-size: 11.5px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 0 6px; border-radius: 4px; }
+  .marca-top { font-size: 12px; font-weight: 600; color: var(--oro); }
+  .precio { display: block; margin-top: 2px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+  .promo { display: block; font-size: 12.5px; color: var(--color-text-secondary); }
+  .promo strong { color: var(--color-text-primary); }
+
+  .horarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
   .hora {
-    display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center;
-    padding: 4px 8px 5px; border-radius: 6px; background: var(--color-background-secondary); font-size: 13px;
+    display: grid; grid-template-columns: auto auto auto; column-gap: 5px; align-items: center;
+    padding: 3px 8px 4px; border-radius: 6px; background: var(--color-background-secondary); font-size: 13px;
   }
   .hora b { font-weight: 600; }
   .hora small { color: var(--color-text-tertiary); font-size: 11.5px; }
-  .ocupacion { grid-column: 1 / -1; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--color-border-primary); overflow: hidden; }
+  .hora .r { color: var(--medio); font-size: 11px; font-weight: 700; }
+  .ocupacion { grid-column: 1 / -1; height: 3px; margin-top: 3px; border-radius: 2px; background: var(--color-border-primary); overflow: hidden; }
   .ocupacion i { display: block; height: 100%; border-radius: 2px; }
 
-  /* Talón con perforación */
-  .talon {
-    position: relative; padding: 11px 16px 12px 18px; min-width: 132px; text-align: right;
-    border-left: 2px dashed var(--color-border-primary);
-    display: flex; flex-direction: column; justify-content: center;
-  }
-  .talon::before, .talon::after {
-    content: ""; position: absolute; left: calc(-1 * var(--muesca) - 1px); width: calc(var(--muesca) * 2); height: var(--muesca);
-    background: var(--color-background-primary); border: 1px solid var(--color-border-primary);
-  }
-  .talon::before { top: -1px; border-top: 0; border-radius: 0 0 var(--muesca) var(--muesca); }
-  .talon::after { bottom: -1px; border-bottom: 0; border-radius: var(--muesca) var(--muesca) 0 0; }
-  .entrada.top .talon::before, .entrada.top .talon::after { border-color: var(--oro); }
-  .precio { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-  .precio-label { color: var(--color-text-tertiary); font-size: 11.5px; }
-  .promo { margin-top: 6px; font-size: 12.5px; color: var(--color-text-secondary); }
-  .promo strong { color: var(--color-text-primary); font-weight: 650; }
-
-  .pie { margin-top: 10px; color: var(--color-text-tertiary); font-size: 12px; }
-  .vacio, .cargando { padding: 18px 4px; color: var(--color-text-secondary); }
+  .pie { margin: 0; padding-top: 10px; border-top: 1px dashed var(--color-border-primary); color: var(--color-text-tertiary); font-size: 12px; }
+  .vacio, .cargando { margin: 14px 0 0; color: var(--color-text-secondary); }
   .cargando::after { content: ""; display: inline-block; width: 1ch; animation: puntos 1.2s steps(4) infinite; overflow: hidden; vertical-align: bottom; }
   @keyframes puntos { 0% { width: 0 } 100% { width: 3ch } }
   @media (prefers-reduced-motion: reduce) { .cargando::after { animation: none; content: "…"; } }
 
-  @media (max-width: 420px) {
-    .entrada { grid-template-columns: 1fr; }
-    .talon { border-left: 0; border-top: 2px dashed var(--color-border-primary); text-align: left; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 10px; padding: 10px 14px; }
-    .talon .promo { flex-basis: 100%; }
-    .talon::before, .talon::after { display: none; }
-    .promo { margin-top: 0; }
+  /* Celular: afiche chico junto al título y la lista a todo el ancho */
+  @media (max-width: 460px) {
+    .tarjeta { grid-template-columns: 92px 1fr; column-gap: 14px; grid-template-areas: "afiche info" "lista lista"; }
+    .columna-afiche { position: static; }
+    .comprar { font-size: 12px; padding: 6px 8px; }
+    .titulo { font-size: 16px; }
   }
 </style>
 </head>

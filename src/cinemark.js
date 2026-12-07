@@ -32,6 +32,13 @@ function fechaHoraChile(iso) {
   return { fecha: iso.slice(0, 10), hora: iso.slice(11, 16) };
 }
 
+// Cinemark marca con la etiqueta "RESTRICCIÓN" las películas (y funciones) con restricción de la
+// distribuidora: en esas no aplican convenios ni la mayoría de los descuentos.
+const tieneRestriccion = (tags) => (tags ?? []).some((t) => norm(t?.label ?? t?.name ?? t).includes("restric"));
+const etiquetas = (tags) => (tags ?? []).map((t) => t?.label ?? t?.name ?? String(t)).filter(Boolean);
+// Promos bancarias ("promo tarjetas"): se omiten salvo que se pidan.
+const esPromoBancaria = (categoria) => /promo|tarjeta|banco/.test(norm(categoria));
+
 export const hoyChile = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date());
 
 export async function listarCines({ buscar } = {}) {
@@ -54,6 +61,8 @@ export async function cartelera({ cine_id, buscar } = {}) {
       estreno: p.openingDate?.slice(0, 10) ?? null,
       duracion_min: p.runTime ?? null,
       clasificacion: p.rating ?? null,
+      restriccion: tieneRestriccion(p.tags),
+      etiquetas: etiquetas(p.tags),
       formatos: (p.formats ?? []).map((f) => f.name),
       idiomas: (p.languages ?? []).map((l) => l.name),
     }));
@@ -77,6 +86,7 @@ export async function funciones({ pelicula_id, cine_ids, fecha }) {
         idioma: s.language?.name ?? null,
         butacas_disponibles: s.occupation?.availableSeats ?? null,
         capacidad: s.occupation?.capacity ?? null,
+        con_restriccion: tieneRestriccion(s.tags),
       };
     })
     .filter((s) => !dia || s.fecha === dia)
@@ -84,7 +94,7 @@ export async function funciones({ pelicula_id, cine_ids, fecha }) {
 }
 
 // token: canal de venta web de cinemark.cl ("WWW").
-export async function precios({ cine_id, sesion_id }, token = "WWW") {
+export async function precios({ cine_id, sesion_id, incluir_promos = false }, token = "WWW") {
   const qs = new URLSearchParams({
     cinemaId: String(cine_id),
     sessionId: String(sesion_id),
@@ -93,7 +103,7 @@ export async function precios({ cine_id, sesion_id }, token = "WWW") {
   });
   const categorias = await bff(`/get-prices?${qs}`);
   return categorias
-    .filter((c) => (c.tickets ?? []).length > 0)
+    .filter((c) => (c.tickets ?? []).length > 0 && (incluir_promos || !esPromoBancaria(c.title)))
     .map((c) => ({
       categoria: c.title,
       entradas: c.tickets.map((t) => {
@@ -143,7 +153,7 @@ function minPor(entradas) {
   return entradas.reduce((m, e) => (e.precio_total != null && (!m || e.precio_total < m.precio_total) ? e : m), null);
 }
 
-export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, formato }, token = "WWW") {
+export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, formato, incluir_promos = false }, token = "WWW") {
   const dia = !fecha || fecha === "hoy" ? hoyChile() : fecha;
   const [peli, todos] = await Promise.all([buscarPelicula(pelicula), listarCines({})]);
 
@@ -178,7 +188,7 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
       const s0 = ses[0];
       let general = null, promo = null, error = null;
       try {
-        const cats = await precios({ cine_id: s0.cine_id, sesion_id: s0.sesion_id }, token);
+        const cats = await precios({ cine_id: s0.cine_id, sesion_id: s0.sesion_id, incluir_promos }, token);
         const gen = cats.filter((c) => norm(c.categoria) === "general").flatMap((c) => c.entradas);
         const otras = cats.filter((c) => norm(c.categoria) !== "general").flatMap((c) => c.entradas);
         general = minPor(gen);
@@ -191,9 +201,9 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
         cine: nombreCine[s0.cine_id] ?? String(s0.cine_id),
         formato: s0.formato,
         precio_general: general?.precio_total ?? null,
-        precio_promo: promo?.precio_total ?? null,
-        promo_nombre: promo?.nombre ?? null,
-        promo_solo_tarjeta: promo?.solo_tarjeta ?? null,
+        ...(incluir_promos
+          ? { precio_promo: promo?.precio_total ?? null, promo_nombre: promo?.nombre ?? null, promo_solo_tarjeta: promo?.solo_tarjeta ?? null }
+          : {}),
         cargo_servicio: (general ?? promo)?.cargo_servicio ?? null,
         horarios: ses.map((s) => ({
           sesion_id: s.sesion_id,
@@ -201,6 +211,7 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
           idioma: s.idioma,
           butacas_disponibles: s.butacas_disponibles,
           capacidad: s.capacidad,
+          con_restriccion: s.con_restriccion,
         })),
         ...(error ? { error } : {}),
       };
@@ -218,6 +229,8 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
       estreno: peli.openingDate?.slice(0, 10) ?? null,
       duracion_min: peli.runTime ?? null,
       clasificacion: peli.rating ?? null,
+      restriccion: tieneRestriccion(peli.tags),
+      etiquetas: etiquetas(peli.tags),
       poster: peli.posterUrl ?? null,
       url: peli.slug ? `https://www.cinemark.cl/pelicula/${peli.slug}` : "https://www.cinemark.cl",
     },

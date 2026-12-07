@@ -52,7 +52,9 @@ function createServer() {
     "cartelera",
     {
       title: "Cinemark: cartelera",
-      description: "Películas en cartelera (todo Chile o de un cine). Devuelve el pelicula_id que pide 'funciones'.",
+      description:
+        "Películas en cartelera (todo Chile o de un cine). Devuelve el pelicula_id que pide 'funciones' y si la película tiene " +
+        "restricción de distribuidora (restriccion=true: no aplican convenios ni la mayoría de los descuentos).",
       inputSchema: z.object({
         cine_id: z.number().int().optional().describe("Id del cine (de listar_cines)."),
         buscar: z.string().optional().describe("Filtra por título."),
@@ -82,10 +84,13 @@ function createServer() {
     "precios",
     {
       title: "Cinemark: precios",
-      description: "Precios de las entradas de una función (general, promociones bancarias, etc.), en pesos chilenos.",
+      description:
+        "Precios de las entradas de una función, en pesos chilenos, con el cargo por servicio ya incluido. " +
+        "Por defecto omite las promociones bancarias (ej. Banco Falabella); pídelas con incluir_promos solo si el usuario las quiere.",
       inputSchema: z.object({
         cine_id: z.number().int().describe("Id del cine."),
         sesion_id: z.union([z.string(), z.number()]).describe("sesion_id de 'funciones'."),
+        incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias. Por defecto no."),
       }),
       annotations: readOnly,
     },
@@ -116,14 +121,17 @@ function createServer() {
       title: "Cinemark: comparar precios",
       description:
         "Compara en una sola llamada los precios y horarios de una película en todos los cines de una ciudad (o en cines específicos) para una fecha. " +
-        "Usa esta herramienta para preguntas como '¿dónde está más barato ver X hoy en Santiago?'. Muestra una tabla visual ordenada por precio; " +
-        "no repitas la tabla completa en tu respuesta, resume lo importante (el más barato, diferencias de formato).",
+        "Usa esta herramienta para preguntas como '¿dónde está más barato ver X hoy en Santiago?'. Muestra una tarjeta visual ordenada por precio; " +
+        "no repitas la tabla completa en tu respuesta, resume lo importante (el más barato, diferencias de formato) y menciona siempre si la " +
+        "película tiene restricción de distribuidora (pelicula.restriccion), porque con restricción no aplican convenios ni la mayoría de los descuentos. " +
+        "No menciones promociones bancarias salvo que el usuario las pida (incluir_promos).",
       inputSchema: z.object({
         pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id. Ej: 'Duna', 'Spider-Man'."),
         ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña', 'Maipú'). Sin ella: todo Chile."),
         cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
         fecha: z.string().optional().describe("YYYY-MM-DD en hora de Chile, o 'hoy' (por defecto). Hoy solo muestra funciones que aún no empiezan."),
         formato: z.string().optional().describe("Filtra por formato: '2D', 'IMAX', 'XD', 'DBOX', '4D', 'PREMIER'…"),
+        incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias (ej. Banco Falabella). Por defecto no; solo si el usuario las pide."),
       }),
       annotations: readOnly,
       _meta: { ui: { resourceUri: UI_URI } },

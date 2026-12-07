@@ -5,7 +5,6 @@ const root = document.getElementById("app");
 const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
 const dinero = (n) => (n == null ? "—" : clp.format(n));
 let datos = null;
-let orden = "general";
 
 function el(tag, attrs = {}, ...hijos) {
   const n = document.createElement(tag);
@@ -62,97 +61,87 @@ async function abrir(url) {
   }
 }
 
-function hora(h) {
+function hora(h, restriccionPelicula) {
   const cap = h.capacidad ?? 0;
   const libres = Math.max(0, Math.min(h.butacas_disponibles ?? 0, cap || Infinity));
   const ocupadas = cap ? 1 - libres / cap : 0;
+  // Marca solo las funciones cuya restricción difiere de la película completa.
+  const marcaR = h.con_restriccion && !restriccionPelicula;
+  const titulo = [cap ? `${libres} de ${cap} butacas libres` : null, marcaR ? "Función con restricción de distribuidora" : null]
+    .filter(Boolean).join(". ");
   return el(
     "span",
-    { class: "hora num", title: cap ? `${libres} de ${cap} butacas libres` : null },
+    { class: "hora num", title: titulo || null },
     el("b", {}, h.hora),
     el("small", {}, abreviaIdioma(h.idioma)),
+    marcaR ? el("span", { class: "r", "aria-label": "con restricción" }, "R") : el("span"),
     el("span", { class: "ocupacion", "aria-hidden": "true" },
       el("i", { style: `width:${Math.round(ocupadas * 100)}%;background:${colorOcupacion(libres, cap)}` }))
   );
 }
 
-function filaOrdenada() {
-  const f = [...datos.filas];
-  const key = orden === "promo" ? (x) => x.precio_promo ?? x.precio_general ?? Infinity : (x) => x.precio_general ?? x.precio_promo ?? Infinity;
-  return f.sort((a, b) => key(a) - key(b) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
+function bloqueRestriccion(p) {
+  if (p.restriccion == null) return null;
+  return p.restriccion
+    ? el("p", { class: "restriccion si" },
+        el("strong", {}, "Con restricción de distribuidora"),
+        el("span", {}, "No aplican convenios ni la mayoría de los descuentos."))
+    : el("p", { class: "restriccion no" },
+        el("strong", {}, "Sin restricción"),
+        el("span", {}, "Puedes usar tus convenios y descuentos."));
 }
 
 function render() {
   if (!datos) return;
   const { pelicula: p, filas } = datos;
-  root.replaceChildren();
-
   const meta = [fechaLegible(datos.fecha), datos.ciudad, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
-  root.append(
-    el("header", { class: "cabecera" },
-      p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }),
-      el("div", {},
-        el("h1", { class: "titulo" }, p.titulo),
-        el("p", { class: "meta" }, meta.map((m) => el("span", {}, m))),
-        el("div", { class: "acciones" },
-          el("button", { class: "comprar", onclick: () => abrir(p.url) }, "Comprar en Cinemark"),
-          filas.some((f) => f.precio_promo != null) &&
-            el("div", { class: "orden", role: "group", "aria-label": "Ordenar por" },
-              el("button", { "aria-pressed": String(orden === "general"), onclick: () => { orden = "general"; render(); } }, "Precio normal"),
-              el("button", { "aria-pressed": String(orden === "promo"), onclick: () => { orden = "promo"; render(); } }, "Con promo"))
-        )
-      )
-    )
-  );
+
+  const afiche = el("div", { class: "columna-afiche" },
+    p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }),
+    el("button", { class: "comprar", onclick: () => abrir(p.url), title: "Abrir la película en cinemark.cl" }, "Comprar"));
+
+  const info = el("div", { class: "info" },
+    el("h1", { class: "titulo" }, p.titulo),
+    el("p", { class: "meta" }, meta.map((m) => el("span", {}, m))),
+    bloqueRestriccion(p));
+
+  const lista = el("div", { class: "lista" });
 
   if (filas.length === 0) {
     const preventa = p.estado === "PRESALE" && p.estreno;
-    root.append(el("p", { class: "vacio" },
+    lista.append(el("p", { class: "vacio" },
       preventa
         ? `Está en preventa: se estrena el ${p.estreno.split("-").reverse().join("/")}. Pide los precios para esa fecha.`
         : "No quedan funciones para esta fecha en los cines consultados. Prueba con otro día u otra ciudad."));
-    return;
+  } else {
+    const precioDe = (f) => f.precio_general ?? f.precio_promo ?? null;
+    const ordenadas = [...filas].sort((a, b) =>
+      (precioDe(a) ?? Infinity) - (precioDe(b) ?? Infinity) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
+    const minimo = Math.min(...ordenadas.map(precioDe).filter((x) => x != null));
+    const hayVarios = new Set(ordenadas.map(precioDe)).size > 1;
+
+    lista.append(el("ol", { class: "cines" },
+      ordenadas.map((f) => {
+        const esTop = hayVarios && precioDe(f) === minimo;
+        return el("li", { class: `cine${esTop ? " top" : ""}` },
+          el("h2", { class: "cine-nombre" },
+            f.cine.replace(/^Cinemark\s+/i, ""),
+            el("span", { class: "formato" }, f.formato),
+            esTop && el("span", { class: "marca-top" }, "Más barato")),
+          el("span", { class: "precio num" }, f.error ? "Sin precio" : dinero(precioDe(f))),
+          f.precio_promo != null && f.precio_general != null &&
+            el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
+          el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
+      })));
+
+    const cargo = filas.find((f) => f.cargo_servicio != null)?.cargo_servicio;
+    lista.append(el("p", { class: "pie" },
+      [cargo != null ? `Precio de la entrada general con cargo por servicio incluido (${dinero(cargo)}).` : null,
+       datos.nota ?? null,
+       `${datos.cines_consultados} cines consultados.`].filter(Boolean).join(" ")));
   }
 
-  const ordenadas = filaOrdenada();
-  const precioDe = (f) => (orden === "promo" ? f.precio_promo ?? f.precio_general : f.precio_general ?? f.precio_promo);
-  const minimo = Math.min(...ordenadas.map(precioDe).filter((x) => x != null));
-
-  root.append(
-    el("ol", { class: "entradas" },
-      ordenadas.map((f) => {
-        const esTop = precioDe(f) === minimo;
-        const principal = orden === "promo" && f.precio_promo != null ? f.precio_promo : f.precio_general ?? f.precio_promo;
-        const etiqueta = orden === "promo" && f.precio_promo != null ? nombrePromo(f.promo_nombre) : "Entrada general";
-        return el("li", { class: `entrada${esTop ? " top" : ""}` },
-          el("div", { class: "cuerpo" },
-            el("h2", { class: "cine" },
-              f.cine.replace(/^Cinemark\s+/i, ""),
-              el("span", { class: "formato" }, f.formato),
-              esTop && el("span", { class: "marca-top" }, "Más barato")),
-            el("div", { class: "horarios" }, f.horarios.map(hora)),
-            f.error && el("p", { class: "pie" }, "No se pudo obtener el precio de esta función.")
-          ),
-          el("div", { class: "talon" },
-            el("span", { class: "precio-label" }, etiqueta),
-            el("span", { class: "precio num" }, dinero(principal)),
-            orden === "general" && f.precio_promo != null &&
-              el("span", { class: "promo num" },
-                nombrePromo(f.promo_nombre),
-                " ", el("strong", {}, dinero(f.precio_promo))),
-            orden === "promo" && f.precio_general != null && f.precio_promo != null &&
-              el("span", { class: "promo num" }, "Normal ", el("strong", {}, dinero(f.precio_general)))
-          )
-        );
-      })
-    )
-  );
-
-  const cargo = filas.find((f) => f.cargo_servicio != null)?.cargo_servicio;
-  root.append(el("p", { class: "pie" },
-    [cargo != null ? `Precios con cargo por servicio incluido (${dinero(cargo)}).` : null,
-     datos.nota ?? null,
-     `${datos.cines_consultados} cines consultados.`].filter(Boolean).join(" ")));
+  root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista));
 }
 
 function aplicarContexto(ctx) {
