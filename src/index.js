@@ -8,9 +8,10 @@ import { env } from "cloudflare:workers";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { cartelera, compararPrecios, funciones, listarCines, precios } from "./cinemark.js";
-import { APP_JS, APP_JS_PATH, uiHtml } from "./ui.generated.js";
+import { APP_JS, APP_JS_PATH, UI_VERSION, uiHtml } from "./ui.generated.js";
 
-const UI_URI = "ui://cinemark/comparar-precios-v2.html";
+// La URI cambia con cada versión de la vista: Claude guarda la vista por URI.
+const UI_URI = `ui://cinemark/comparar-precios-${UI_VERSION}.html`;
 const ORIGEN_POR_DEFECTO = "https://cinemark-mcp.nicoabg.workers.dev";
 let origen = ORIGEN_POR_DEFECTO; // se actualiza con la URL real en cada request
 
