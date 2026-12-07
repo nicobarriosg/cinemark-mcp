@@ -149,7 +149,7 @@ const TOOLS = [
         memberId: "invited",
       });
       const categorias = await bff(`/get-prices?${qs}`);
-      return categorias.map((c) => ({
+      return categorias.filter((c) => (c.tickets ?? []).length > 0).map((c) => ({
         categoria: c.title,
         entradas: (c.tickets ?? []).map((t) => {
           const o = t.buyOptions?.[0] ?? {};

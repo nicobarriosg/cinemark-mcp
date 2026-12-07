@@ -1,4 +1,4 @@
-name = "cinemark-test"
+name = "cinemark-mcp"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
