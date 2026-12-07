@@ -5,7 +5,6 @@ const root = document.getElementById("app");
 const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
 const dinero = (n) => (n == null ? "—" : clp.format(n));
 let datos = null;
-let diaSel = null;
 
 function el(tag, attrs = {}, ...hijos) {
   const n = document.createElement(tag);
@@ -132,7 +131,6 @@ function render() {
     : null);
   const meta = [rangoLegible(datos.dias), lugar, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
   const dias = datos.dias?.length ? datos.dias : [...new Set(filas.map((f) => f.fecha).filter(Boolean))];
-  if (!diaSel || !dias.includes(diaSel)) diaSel = dias[0] ?? null;
 
   const afiche = el("div", { class: "columna-afiche" },
     p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }),
@@ -150,45 +148,44 @@ function render() {
     lista.append(el("p", { class: "vacio" },
       preventa
         ? `Está en preventa: se estrena el ${p.estreno.split("-").reverse().join("/")}. Pide los precios para esa fecha.`
-        : "No quedan funciones para esta fecha en los cines consultados. Prueba con otro día u otra ciudad."));
+        : "No quedan funciones en los cines consultados. Prueba con otro día u otra ciudad."));
   } else {
     const precioDe = (f) => f.precio_general ?? f.precio_promo ?? null;
 
-    if (dias.length > 1) {
-      const minDia = Object.fromEntries(dias.map((d) => [d,
-        Math.min(...filas.filter((f) => f.fecha === d).map(precioDe).filter((x) => x != null))]));
-      const minSemana = Math.min(...Object.values(minDia));
-      const variosPrecios = new Set(Object.values(minDia)).size > 1;
-      lista.append(el("div", { class: "dias", role: "tablist", "aria-label": "Día" },
-        dias.map((d) => el("button", {
-          role: "tab", class: "dia", "aria-selected": String(d === diaSel),
-          onclick: () => { diaSel = d; render(); },
-        },
-          el("span", { class: "dia-nombre" }, diaCorto(d)),
-          el("span", { class: `dia-precio num${variosPrecios && minDia[d] === minSemana ? " barato" : ""}` },
-            Number.isFinite(minDia[d]) ? `desde ${dinero(minDia[d])}` : "—")))));
+    // Filas = cine + formato; columnas = días. Cada celda: precio con los horarios debajo.
+    const grupos = new Map();
+    for (const f of filas) {
+      const k = `${f.cine_id}|${f.formato}`;
+      if (!grupos.has(k)) grupos.set(k, { cine: f.cine, formato: f.formato, porDia: {} });
+      grupos.get(k).porDia[f.fecha ?? "_"] = f;
     }
+    const minFila = (g) => Math.min(...Object.values(g.porDia).map(precioDe).filter((x) => x != null));
+    const ordenadas = [...grupos.values()].sort((a, b) => minFila(a) - minFila(b) || a.cine.localeCompare(b.cine));
+    const columnas = dias.length ? dias : ["_"];
+    const minimo = Math.min(...filas.map(precioDe).filter((x) => x != null));
+    const hayVarios = new Set(filas.map(precioDe)).size > 1;
 
-    const delDia = diaSel ? filas.filter((f) => !f.fecha || f.fecha === diaSel) : filas;
-    const ordenadas = [...delDia].sort((a, b) =>
-      (precioDe(a) ?? Infinity) - (precioDe(b) ?? Infinity) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
-    const minimo = Math.min(...ordenadas.map(precioDe).filter((x) => x != null));
-    const hayVarios = new Set(ordenadas.map(precioDe)).size > 1;
-
-    lista.append(el("ol", { class: "cines" },
-      ordenadas.map((f) => {
-        const esTop = hayVarios && precioDe(f) === minimo;
-        return el("li", { class: `cine${esTop ? " top" : ""}` },
-          el("h2", { class: "cine-nombre" },
-            f.cine.replace(/^Cinemark\s+/i, ""),
-            el("span", { class: "formato" }, f.formato),
-            esTop && el("span", { class: "marca-top" }, "Más barato")),
-          el("span", { class: "precio num" }, f.error ? "Sin precio" : dinero(precioDe(f))),
-          f.precio_promo != null && f.precio_general != null &&
-            el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
-          el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
-      })));
-
+    const tabla = el("div", { class: "semana", role: "table", style: `--dias:${columnas.length}` },
+      el("div", { class: "fila cabecera-dias", role: "row" },
+        el("span", { class: "celda esquina", role: "columnheader" }),
+        columnas.map((d) => el("span", { class: "celda dia", role: "columnheader" }, d === "_" ? "" : diaCorto(d)))),
+      ordenadas.map((g) => el("div", { class: "fila", role: "row" },
+        el("div", { class: "celda etiqueta", role: "rowheader" },
+          el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")),
+          el("span", { class: "formato" }, g.formato)),
+        columnas.map((d) => {
+          const f = g.porDia[d];
+          const nombreDia = d === "_" ? "" : diaCorto(d);
+          if (!f) return el("div", { class: "celda vacia", role: "cell", "data-dia": nombreDia }, el("span", { class: "sin" }, "—"));
+          const precio = precioDe(f);
+          const esTop = hayVarios && precio === minimo;
+          return el("div", { class: `celda${esTop ? " top" : ""}`, role: "cell", "data-dia": nombreDia },
+            el("span", { class: "precio num", title: esTop ? "Más barato de la semana" : null }, f.error ? "Sin precio" : dinero(precio)),
+            f.precio_promo != null && f.precio_general != null &&
+              el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
+            el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
+        }))));
+    lista.append(tabla);
     if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
   }
 

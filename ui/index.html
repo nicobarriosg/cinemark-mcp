@@ -72,41 +72,46 @@
   .restriccion.si { background: var(--medio-suave); color: var(--medio); }
   .restriccion.no { background: var(--libre-suave); color: var(--libre); }
 
-  /* Pestañas por día */
-  .dias { display: flex; gap: 6px; margin: 14px 0 0; overflow-x: auto; scrollbar-width: none; }
-  .dia {
-    font: inherit; cursor: pointer; flex: 0 0 auto; text-align: left;
-    display: flex; flex-direction: column; gap: 1px; padding: 6px 12px 7px; min-width: 84px;
-    border-radius: 8px; border: 1px solid var(--color-border-primary);
-    background: var(--color-background-primary); color: var(--color-text-primary);
+  /* Semana completa: filas = cine + formato, columnas = días */
+  .semana { margin-top: 14px; overflow-x: auto; scrollbar-width: thin; }
+  .fila {
+    display: grid; grid-template-columns: minmax(112px, 0.9fr) repeat(var(--dias), minmax(118px, 1fr));
+    border-top: 1px dashed var(--color-border-primary);
   }
-  .dia-nombre { font-size: 13px; font-weight: 600; text-transform: capitalize; }
-  .dia-precio { font-size: 12px; color: var(--color-text-secondary); }
-  .dia-precio.barato { color: var(--oro); font-weight: 600; }
-  .dia[aria-selected="true"] { border-color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-text-primary); }
-  .dia:focus-visible { outline: 2px solid var(--butaca); outline-offset: 2px; }
-
-  /* Lista de cines: precio grande con los horarios debajo */
-  .cines { list-style: none; margin: 14px 0 0; padding: 0; }
-  .cine { position: relative; padding: 12px 0 12px 14px; border-top: 1px dashed var(--color-border-primary); }
-  .cine::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--color-border-primary); }
-  .cine.top::before { background: var(--oro); }
-  .cine-nombre { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .formato { font-size: 11.5px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 0 6px; border-radius: 4px; }
-  .marca-top { font-size: 12px; font-weight: 600; color: var(--oro); }
-  .precio { display: block; margin-top: 2px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-  .promo { display: block; font-size: 12.5px; color: var(--color-text-secondary); }
+  .cabecera-dias { border-top: 0; }
+  .celda { padding: 10px 10px 12px 0; min-width: 0; }
+  .celda.dia { padding: 0 10px 6px 0; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
+  .etiqueta { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; position: sticky; left: 0; background: var(--color-background-primary); z-index: 1; }
+  .cine-nombre { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+  .formato { font-size: 11px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 0 6px; border-radius: 4px; }
+  .precio { display: block; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+  .celda.top .precio { color: var(--oro); }
+  .celda.top .precio::after { content: " ★"; font-size: 13px; vertical-align: 2px; }
+  .promo { display: block; font-size: 12px; color: var(--color-text-secondary); }
   .promo strong { color: var(--color-text-primary); }
+  .sin { color: var(--color-text-tertiary); }
 
-  .horarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .horarios { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .hora {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 9px 4px 7px; border-radius: 6px; background: var(--color-background-secondary); font-size: 13px;
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 6px 2px 5px; border-radius: 5px; background: var(--color-background-secondary); font-size: 12.5px;
   }
   .hora b { font-weight: 600; }
-  .hora small { color: var(--color-text-tertiary); font-size: 11.5px; }
-  .hora .r { color: var(--medio); font-size: 11px; font-weight: 700; }
-  .butaca { width: 16px; height: 16px; flex: none; display: block; }
+  .hora small { color: var(--color-text-tertiary); font-size: 11px; }
+  .hora .r { color: var(--medio); font-size: 10.5px; font-weight: 700; }
+  .butaca { width: 14px; height: 14px; flex: none; display: block; }
+
+  /* Celular: cada cine con sus días uno debajo del otro */
+  @media (max-width: 520px) {
+    .fila { display: block; padding: 10px 0 4px; }
+    .fila.cabecera-dias { display: none; }
+    .etiqueta { position: static; flex-direction: row; align-items: baseline; gap: 8px; padding: 0 0 4px; }
+    .celda[data-dia] { display: grid; grid-template-columns: 62px 1fr; column-gap: 10px; align-items: baseline; padding: 6px 0; }
+    .celda[data-dia]::before { content: attr(data-dia); font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
+    .celda[data-dia] > * { grid-column: 2; }
+    .celda.vacia { display: none; }
+    .horarios { margin-top: 4px; }
+  }
 
   .pie { margin: 0; padding-top: 10px; border-top: 1px dashed var(--color-border-primary); color: var(--color-text-tertiary); font-size: 12px; }
   .vacio, .cargando { margin: 14px 0 0; color: var(--color-text-secondary); }

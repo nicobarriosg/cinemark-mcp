@@ -10,7 +10,7 @@ Servidor MCP para consultar cartelera, funciones y precios de **Cinemark Chile**
 | `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id`, con `restriccion` (etiqueta RESTRICCIÓN de la distribuidora) |
 | `funciones` | Horarios de una película en uno o varios cines, con butacas disponibles |
 | `precios` | Precios de las entradas de una función, en pesos (total, sin cargo y cargo por servicio) |
-| `comparar_precios` | Película → precios y horarios de toda la semana publicada (hasta el miércoles) en los cines favoritos (`CINES_FAVORITOS` en wrangler.toml), o en otra ciudad/cines/fecha si se pide. Tarjeta visual con pestañas por día. Promos bancarias solo con `incluir_promos` |
+| `comparar_precios` | Película → precios y horarios de toda la semana publicada (hasta el miércoles) en los cines favoritos (`CINES_FAVORITOS` en wrangler.toml), o en otra ciudad/cines/fecha si se pide. Tarjeta visual con la semana completa (días como columnas). Promos bancarias solo con `incluir_promos` |
 
 Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.
 
