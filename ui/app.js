@@ -161,30 +161,40 @@ function render() {
     }
     const minFila = (g) => Math.min(...Object.values(g.porDia).map(precioDe).filter((x) => x != null));
     const ordenadas = [...grupos.values()].sort((a, b) => minFila(a) - minFila(b) || a.cine.localeCompare(b.cine));
-    const columnas = dias.length ? dias : ["_"];
+    const diasLista = dias.length ? dias : ["_"];
     const minimo = Math.min(...filas.map(precioDe).filter((x) => x != null));
     const hayVarios = new Set(filas.map(precioDe)).size > 1;
 
-    const tabla = el("div", { class: "semana", role: "table", style: `--dias:${columnas.length}` },
+    // Con pocos días, los días van como columnas. Si hay más de 4 días (desde el jueves Cinemark
+    // publica hasta 7), se da vuelta: cines como columnas y días como filas, para que siempre quepa.
+    const transpuesta = diasLista.length > 4 && ordenadas.length < diasLista.length;
+    const etiquetaGrupo = (g) => [el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")), el("span", { class: "formato" }, g.formato)];
+    const textoGrupo = (g) => `${g.cine.replace(/^Cinemark\s+/i, "")} ${g.formato}`;
+    const textoDia = (d) => (d === "_" ? "" : diaCorto(d));
+    const columnas = transpuesta ? ordenadas : diasLista;
+    const renglones = transpuesta ? diasLista : ordenadas;
+
+    const celda = (g, d) => {
+      const f = g.porDia[d];
+      const etiqueta = transpuesta ? textoGrupo(g) : textoDia(d);
+      if (!f) return el("div", { class: "celda vacia", role: "cell", "data-etiqueta": etiqueta }, el("span", { class: "sin" }, "—"));
+      const precio = precioDe(f);
+      const esTop = hayVarios && precio === minimo;
+      return el("div", { class: `celda${esTop ? " top" : ""}`, role: "cell", "data-etiqueta": etiqueta },
+        el("span", { class: "precio num", title: esTop ? "Más barato de la semana" : null }, f.error ? "Sin precio" : dinero(precio)),
+        f.precio_promo != null && f.precio_general != null &&
+          el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
+        el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
+    };
+
+    const tabla = el("div", { class: `semana${transpuesta ? " transpuesta" : ""}`, role: "table", style: `--cols:${columnas.length}` },
       el("div", { class: "fila cabecera-dias", role: "row" },
         el("span", { class: "celda esquina", role: "columnheader" }),
-        columnas.map((d) => el("span", { class: "celda dia", role: "columnheader" }, d === "_" ? "" : diaCorto(d)))),
-      ordenadas.map((g) => el("div", { class: "fila", role: "row" },
+        columnas.map((c) => el("span", { class: "celda dia", role: "columnheader" }, transpuesta ? etiquetaGrupo(c) : textoDia(c)))),
+      renglones.map((r) => el("div", { class: "fila", role: "row" },
         el("div", { class: "celda etiqueta", role: "rowheader" },
-          el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")),
-          el("span", { class: "formato" }, g.formato)),
-        columnas.map((d) => {
-          const f = g.porDia[d];
-          const nombreDia = d === "_" ? "" : diaCorto(d);
-          if (!f) return el("div", { class: "celda vacia", role: "cell", "data-dia": nombreDia }, el("span", { class: "sin" }, "—"));
-          const precio = precioDe(f);
-          const esTop = hayVarios && precio === minimo;
-          return el("div", { class: `celda${esTop ? " top" : ""}`, role: "cell", "data-dia": nombreDia },
-            el("span", { class: "precio num", title: esTop ? "Más barato de la semana" : null }, f.error ? "Sin precio" : dinero(precio)),
-            f.precio_promo != null && f.precio_general != null &&
-              el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
-            el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
-        }))));
+          transpuesta ? el("span", { class: "dia-fila" }, textoDia(r)) : etiquetaGrupo(r)),
+        columnas.map((c) => (transpuesta ? celda(c, r) : celda(r, c))))));
     lista.append(tabla);
     if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
   }

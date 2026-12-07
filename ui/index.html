@@ -75,12 +75,15 @@
   /* Semana completa: filas = cine + formato, columnas = días */
   .semana { margin-top: 14px; overflow-x: auto; scrollbar-width: thin; }
   .fila {
-    display: grid; grid-template-columns: minmax(112px, 0.9fr) repeat(var(--dias), minmax(118px, 1fr));
+    display: grid; grid-template-columns: minmax(112px, 0.9fr) repeat(var(--cols), minmax(118px, 1fr));
     border-top: 1px dashed var(--color-border-primary);
   }
   .cabecera-dias { border-top: 0; }
   .celda { padding: 10px 10px 12px 0; min-width: 0; }
   .celda.dia { padding: 0 10px 6px 0; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
+  .transpuesta .fila { grid-template-columns: 76px repeat(var(--cols), minmax(130px, 1fr)); }
+  .transpuesta .celda.dia { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-transform: none; color: var(--color-text-primary); }
+  .dia-fila { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
   .etiqueta { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; position: sticky; left: 0; background: var(--color-background-primary); z-index: 1; }
   .cine-nombre { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
   .formato { font-size: 11px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 0 6px; border-radius: 4px; }
@@ -106,9 +109,15 @@
     .fila { display: block; padding: 10px 0 4px; }
     .fila.cabecera-dias { display: none; }
     .etiqueta { position: static; flex-direction: row; align-items: baseline; gap: 8px; padding: 0 0 4px; }
-    .celda[data-dia] { display: grid; grid-template-columns: 62px 1fr; column-gap: 10px; align-items: baseline; padding: 6px 0; }
-    .celda[data-dia]::before { content: attr(data-dia); font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
-    .celda[data-dia] > * { grid-column: 2; }
+    .celda[data-etiqueta] { display: grid; grid-template-columns: 62px 1fr; column-gap: 10px; align-items: baseline; padding: 6px 0; }
+    .celda[data-etiqueta]::before { content: attr(data-etiqueta); font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-transform: capitalize; }
+    .celda[data-etiqueta] > * { grid-column: 2; }
+    .transpuesta .celda[data-etiqueta] { grid-template-columns: 1fr; }
+    .transpuesta .celda[data-etiqueta]::before { text-transform: none; }
+    .transpuesta .celda[data-etiqueta] > * { grid-column: 1; }
+    .transpuesta .fila { display: block; }
+    .transpuesta .fila.cabecera-dias { display: none; }
+    .transpuesta .dia-fila { font-size: 14px; color: var(--color-text-primary); }
     .celda.vacia { display: none; }
     .horarios { margin-top: 4px; }
   }
