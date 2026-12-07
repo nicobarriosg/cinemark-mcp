@@ -148,7 +148,7 @@ function createServer() {
         );
         // Para el modelo: versión compacta (sin ids internos de sesión).
         const resumen = {
-          nota_precios: "Todos los precios ya incluyen el cargo por servicio; no lo sumes de nuevo.",
+          nota_precios: "Los precios NO incluyen el cargo por servicio de la compra online (cargo_servicio, ~$700 por entrada). Muéstralos así, sin sumarlo.",
           ...data,
           filas: data.filas.map(({ horarios, ...f }) => ({ ...f, horarios: horarios.map((h) => `${h.hora} ${h.idioma ?? ""}`.trim()) })),
         };

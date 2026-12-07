@@ -189,11 +189,7 @@ function render() {
           el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
       })));
 
-    const cargo = filas.find((f) => f.cargo_servicio != null)?.cargo_servicio;
-    lista.append(el("p", { class: "pie" },
-      [cargo != null ? `Precio de la entrada general con cargo por servicio incluido (${dinero(cargo)}).` : null,
-       datos.nota ?? null,
-       `${datos.cines_consultados} cines consultados.`].filter(Boolean).join(" ")));
+    if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
   }
 
   root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista));

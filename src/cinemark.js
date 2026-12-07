@@ -145,6 +145,9 @@ async function buscarPelicula(pelicula) {
   })[0];
 }
 
+const sinCargo = (e) =>
+  e == null ? null : e.precio_sin_cargo ?? (e.precio_total != null && e.cargo_servicio != null ? e.precio_total - e.cargo_servicio : e.precio_total);
+
 function minPor(entradas) {
   return entradas.reduce((m, e) => (e.precio_total != null && (!m || e.precio_total < m.precio_total) ? e : m), null);
 }
@@ -208,9 +211,10 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
         cine_id: s0.cine_id,
         cine: nombreCine[s0.cine_id] ?? String(s0.cine_id),
         formato: s0.formato,
-        precio_general: general?.precio_total ?? null,
+        // Precio de la entrada sin el cargo por servicio (el cargo se informa aparte en cargo_servicio).
+        precio_general: sinCargo(general),
         ...(incluir_promos
-          ? { precio_promo: promo?.precio_total ?? null, promo_nombre: promo?.nombre ?? null, promo_solo_tarjeta: promo?.solo_tarjeta ?? null }
+          ? { precio_promo: sinCargo(promo), promo_nombre: promo?.nombre ?? null, promo_solo_tarjeta: promo?.solo_tarjeta ?? null }
           : {}),
         cargo_servicio: (general ?? promo)?.cargo_servicio ?? null,
         horarios: ses.map((s) => ({
