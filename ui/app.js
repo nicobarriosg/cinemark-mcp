@@ -108,11 +108,6 @@ function hora(h, restriccionPelicula) {
   );
 }
 
-function leyenda() {
-  return el("span", { class: "leyenda" },
-    Object.values(NIVELES).map((n) => el("span", {}, butaca(n.color, n.texto), n.texto.toLowerCase())));
-}
-
 function bloqueRestriccion(p) {
   if (p.restriccion == null) return null;
   return p.restriccion
@@ -169,7 +164,6 @@ function render() {
 
     const cargo = filas.find((f) => f.cargo_servicio != null)?.cargo_servicio;
     lista.append(el("p", { class: "pie" },
-      leyenda(),
       [cargo != null ? `Precio de la entrada general con cargo por servicio incluido (${dinero(cargo)}).` : null,
        datos.nota ?? null,
        `${datos.cines_consultados} cines consultados.`].filter(Boolean).join(" ")));
