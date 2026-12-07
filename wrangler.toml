@@ -1,3 +1,7 @@
 name = "cinemark-test"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+
+# Mantiene las variables definidas en el dashboard de Cloudflare
+# (SALES_CHANNEL_TOKEN) en cada deploy automático.
+keep_vars = true
