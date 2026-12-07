@@ -5,6 +5,7 @@ const root = document.getElementById("app");
 const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
 const dinero = (n) => (n == null ? "—" : clp.format(n));
 let datos = null;
+let diaSel = null;
 
 function el(tag, attrs = {}, ...hijos) {
   const n = document.createElement(tag);
@@ -18,13 +19,22 @@ function el(tag, attrs = {}, ...hijos) {
   return n;
 }
 
-function fechaLegible(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const f = new Date(y, m - 1, d);
-  const hoy = new Date();
-  const esHoy = f.toDateString() === hoy.toDateString();
-  const txt = f.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
-  return esHoy ? `Hoy, ${txt}` : txt[0].toUpperCase() + txt.slice(1);
+const aFecha = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const sumaDias = (iso, n) => { const f = aFecha(iso); f.setDate(f.getDate() + n); return f.toDateString(); };
+
+// "Hoy", "Mañana" o "mié 9"
+function diaCorto(iso) {
+  const hoy = datos?.hoy;
+  if (hoy && iso === hoy) return "Hoy";
+  if (hoy && aFecha(iso).toDateString() === sumaDias(hoy, 1)) return "Mañana";
+  return aFecha(iso).toLocaleDateString("es-CL", { weekday: "short", day: "numeric" }).replace(".", "");
+}
+
+function rangoLegible(dias) {
+  if (!dias?.length) return null;
+  const largo = (iso) => aFecha(iso).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+  if (dias.length === 1) { const t = largo(dias[0]); return datos?.hoy === dias[0] ? `Hoy, ${t}` : t[0].toUpperCase() + t.slice(1); }
+  return `Hasta el ${largo(dias.at(-1))}`;
 }
 
 function duracion(min) {
@@ -117,7 +127,12 @@ function bloqueRestriccion(p) {
 function render() {
   if (!datos) return;
   const { pelicula: p, filas } = datos;
-  const meta = [fechaLegible(datos.fecha), datos.ciudad, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
+  const lugar = datos.ciudad ?? (datos.cines?.length && datos.cines.length <= 3
+    ? datos.cines.map((c) => c.replace(/^Cinemark\s+/i, "")).join(" y ")
+    : null);
+  const meta = [rangoLegible(datos.dias), lugar, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
+  const dias = datos.dias?.length ? datos.dias : [...new Set(filas.map((f) => f.fecha).filter(Boolean))];
+  if (!diaSel || !dias.includes(diaSel)) diaSel = dias[0] ?? null;
 
   const afiche = el("div", { class: "columna-afiche" },
     p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }),
@@ -138,7 +153,24 @@ function render() {
         : "No quedan funciones para esta fecha en los cines consultados. Prueba con otro día u otra ciudad."));
   } else {
     const precioDe = (f) => f.precio_general ?? f.precio_promo ?? null;
-    const ordenadas = [...filas].sort((a, b) =>
+
+    if (dias.length > 1) {
+      const minDia = Object.fromEntries(dias.map((d) => [d,
+        Math.min(...filas.filter((f) => f.fecha === d).map(precioDe).filter((x) => x != null))]));
+      const minSemana = Math.min(...Object.values(minDia));
+      const variosPrecios = new Set(Object.values(minDia)).size > 1;
+      lista.append(el("div", { class: "dias", role: "tablist", "aria-label": "Día" },
+        dias.map((d) => el("button", {
+          role: "tab", class: "dia", "aria-selected": String(d === diaSel),
+          onclick: () => { diaSel = d; render(); },
+        },
+          el("span", { class: "dia-nombre" }, diaCorto(d)),
+          el("span", { class: `dia-precio num${variosPrecios && minDia[d] === minSemana ? " barato" : ""}` },
+            Number.isFinite(minDia[d]) ? `desde ${dinero(minDia[d])}` : "—")))));
+    }
+
+    const delDia = diaSel ? filas.filter((f) => !f.fecha || f.fecha === diaSel) : filas;
+    const ordenadas = [...delDia].sort((a, b) =>
       (precioDe(a) ?? Infinity) - (precioDe(b) ?? Infinity) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
     const minimo = Math.min(...ordenadas.map(precioDe).filter((x) => x != null));
     const hayVarios = new Set(ordenadas.map(precioDe)).size > 1;

@@ -5,3 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 
 # Mantiene variables definidas en el dashboard (ej. SALES_CHANNEL_TOKEN) en cada deploy.
 keep_vars = true
+
+[vars]
+# Cines que usa comparar_precios cuando no se indica ciudad ni cines (ids de listar_cines).
+# 513 = Mallplaza Oeste, 2307 = Mid Mall Maipú
+CINES_FAVORITOS = "513,2307"

@@ -19,17 +19,13 @@ async function bff(path) {
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const pesos = (centavos) => (typeof centavos === "number" ? Math.round(centavos / 100) : null);
 
-function fechaHoraChile(iso) {
-  if (!iso) return { fecha: null, hora: null };
-  // Si viene con zona (Z u offset) se convierte a hora de Chile; si no, se asume ya local.
-  if (/[zZ]$|[+-]\d\d:?\d\d$/.test(iso)) {
-    const s = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-    }).format(new Date(iso));
-    const [fecha, hora] = s.split(" ");
-    return { fecha, hora };
-  }
-  return { fecha: iso.slice(0, 10), hora: iso.slice(11, 16) };
+// Ojo: sessionDateTime viene con "Z" pero en realidad es la hora LOCAL de Chile
+// (ej. "2026-12-08T12:50:00.000Z" es la función de las 12:50 que muestra cinemark.cl).
+// Por eso no se convierte de zona: se toma tal cual.
+function fechaHoraLocal(iso, fechaDisplay) {
+  if (!iso) return { fecha: fechaDisplay ?? null, hora: null };
+  const s = String(iso);
+  return { fecha: fechaDisplay ?? s.slice(0, 10), hora: s.slice(11, 16) };
 }
 
 // Cinemark marca con la etiqueta "RESTRICCIÓN" las películas (y funciones) con restricción de la
@@ -75,7 +71,7 @@ export async function funciones({ pelicula_id, cine_ids, fecha }) {
   );
   return data
     .map((s) => {
-      const { fecha: f, hora } = fechaHoraChile(s.sessionDateTime);
+      const { fecha: f, hora } = fechaHoraLocal(s.sessionDateTime, s.sessionDisplayDate);
       return {
         sesion_id: s.sessionId,
         cine_id: Number(s.theaterId),
@@ -126,7 +122,7 @@ const ahoraChile = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date());
 
 // Workers permite 50 subrequests por invocación (plan gratis): 3 fijas + 1 por cine/formato.
-const MAX_GRUPOS = 40;
+const MAX_GRUPOS = 44;
 
 async function buscarPelicula(pelicula) {
   const pelis = await bff("/cinema/movies");
@@ -153,8 +149,20 @@ function minPor(entradas) {
   return entradas.reduce((m, e) => (e.precio_total != null && (!m || e.precio_total < m.precio_total) ? e : m), null);
 }
 
+// fecha: "semana" (por defecto: todo lo publicado, normalmente hasta el miércoles), "hoy", "mañana" o YYYY-MM-DD.
+function resolverFecha(fecha) {
+  const f = norm(fecha ?? "semana").trim();
+  if (!f || f === "semana") return null;
+  if (f === "hoy") return hoyChile();
+  if (f === "manana") {
+    const [y, m, d] = hoyChile().split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  }
+  return fecha;
+}
+
 export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, formato, incluir_promos = false }, token = "WWW") {
-  const dia = !fecha || fecha === "hoy" ? hoyChile() : fecha;
+  const dia = resolverFecha(fecha);
   const [peli, todos] = await Promise.all([buscarPelicula(pelicula), listarCines({})]);
 
   let cines = todos;
@@ -167,17 +175,16 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
   cines = cines.slice(0, 25);
   const nombreCine = Object.fromEntries(cines.map((c) => [c.id, c.nombre]));
 
-  let sesiones = await funciones({ pelicula_id: peli.corporateId, cine_ids: cines.map((c) => c.id), fecha: dia });
-  if (dia === hoyChile()) {
-    const ahora = ahoraChile();
-    sesiones = sesiones.filter((s) => s.hora >= ahora);
-  }
+  let sesiones = await funciones({ pelicula_id: peli.corporateId, cine_ids: cines.map((c) => c.id), fecha: dia ?? undefined });
+  // Quita las funciones de hoy que ya empezaron y cualquier fecha pasada.
+  const hoy = hoyChile(), ahora = ahoraChile();
+  sesiones = sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora));
   if (formato) sesiones = sesiones.filter((s) => norm(s.formato).includes(norm(formato)));
 
-  // Un precio por cine + formato (el precio no cambia entre horarios del mismo día y formato).
+  // Un precio por día + cine + formato (el precio cambia según el día, no entre horarios del mismo día).
   const grupos = new Map();
   for (const s of sesiones) {
-    const k = `${s.cine_id}|${s.formato}`;
+    const k = `${s.fecha}|${s.cine_id}|${s.formato}`;
     if (!grupos.has(k)) grupos.set(k, []);
     grupos.get(k).push(s);
   }
@@ -197,6 +204,7 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
         error = String(e?.message ?? e);
       }
       return {
+        fecha: s0.fecha,
         cine_id: s0.cine_id,
         cine: nombreCine[s0.cine_id] ?? String(s0.cine_id),
         formato: s0.formato,
@@ -219,7 +227,8 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
   );
 
   const precioOrden = (f) => f.precio_general ?? f.precio_promo ?? Infinity;
-  filas.sort((a, b) => precioOrden(a) - precioOrden(b) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
+  filas.sort((a, b) => a.fecha.localeCompare(b.fecha) || precioOrden(a) - precioOrden(b) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
+  const dias = [...new Set(filas.map((f) => f.fecha))];
 
   return {
     pelicula: {
@@ -234,8 +243,11 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
       poster: peli.posterUrl ?? null,
       url: peli.slug ? `https://www.cinemark.cl/pelicula/${peli.slug}` : "https://www.cinemark.cl",
     },
-    fecha: dia,
+    fecha: dia ?? "semana",
+    dias,
+    hoy,
     ciudad: ciudad ?? null,
+    cines: cines.map((c) => c.nombre),
     cines_consultados: cines.length,
     filas,
     ...(grupos.size > MAX_GRUPOS ? { nota: `Se muestran ${MAX_GRUPOS} de ${grupos.size} combinaciones cine/formato.` } : {}),

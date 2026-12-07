@@ -120,16 +120,18 @@ function createServer() {
     {
       title: "Cinemark: comparar precios",
       description:
-        "Compara en una sola llamada los precios y horarios de una película en todos los cines de una ciudad (o en cines específicos) para una fecha. " +
+        "Compara en una sola llamada los precios y horarios de una película. Por defecto revisa los cines favoritos del usuario " +
+        "(Mallplaza Oeste y Mid Mall Maipú) y TODA la semana publicada (Cinemark publica hasta el miércoles; el precio cambia según el día). " +
+        "Usa 'ciudad' o 'cine_ids' solo si el usuario pide otros cines, y 'fecha' solo si pide un día puntual. " +
         "Usa esta herramienta para preguntas como '¿dónde está más barato ver X hoy en Santiago?'. Muestra una tarjeta visual ordenada por precio; " +
         "no repitas la tabla completa en tu respuesta, resume lo importante (el más barato, diferencias de formato) y menciona siempre si la " +
         "película tiene restricción de distribuidora (pelicula.restriccion), porque con restricción no aplican convenios ni la mayoría de los descuentos. " +
         "No menciones promociones bancarias salvo que el usuario las pida (incluir_promos).",
       inputSchema: z.object({
         pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id. Ej: 'Duna', 'Spider-Man'."),
-        ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña', 'Maipú'). Sin ella: todo Chile."),
+        ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña'). Sin ella ni cine_ids: los cines favoritos."),
         cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
-        fecha: z.string().optional().describe("YYYY-MM-DD en hora de Chile, o 'hoy' (por defecto). Hoy solo muestra funciones que aún no empiezan."),
+        fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD. Nunca muestra funciones que ya empezaron."),
         formato: z.string().optional().describe("Filtra por formato: '2D', 'IMAX', 'XD', 'DBOX', '4D', 'PREMIER'…"),
         incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias (ej. Banco Falabella). Por defecto no; solo si el usuario las pide."),
       }),
@@ -138,7 +140,12 @@ function createServer() {
     },
     async (args) => {
       try {
-        const data = await compararPrecios(args, env.SALES_CHANNEL_TOKEN || "WWW");
+        const favoritos = String(env.CINES_FAVORITOS ?? "").split(",").map((x) => Number(x.trim())).filter(Boolean);
+        const usarFavoritos = !args.ciudad && !args.cine_ids?.length && favoritos.length > 0;
+        const data = await compararPrecios(
+          usarFavoritos ? { ...args, cine_ids: favoritos } : args,
+          env.SALES_CHANNEL_TOKEN || "WWW"
+        );
         // Para el modelo: versión compacta (sin ids internos de sesión).
         const resumen = {
           nota_precios: "Todos los precios ya incluyen el cargo por servicio; no lo sumes de nuevo.",
