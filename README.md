@@ -10,7 +10,7 @@ Servidor MCP para consultar cartelera, funciones y precios de **Cinemark Chile**
 | `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id`, con `restriccion` (etiqueta RESTRICCIÓN de la distribuidora) |
 | `funciones` | Horarios de una película en uno o varios cines, con butacas disponibles |
 | `precios` | Precios de las entradas de una función, en pesos (total, sin cargo y cargo por servicio) |
-| `ver_pelicula` | **Principal.** Una película en los cines favoritos (`CINES_FAVORITOS`): tarjeta con el afiche, si tiene restricción y el precio con las funciones por día. Solo 2D por defecto |
+| `ver_pelicula` | **Principal.** Una película en los cines favoritos (`CINES_FAVORITOS`): tarjeta con el afiche, si tiene restricción y el precio con las funciones por día. Con `cine` muestra un solo cine y el botón Comprar. Solo 2D por defecto |
 | `comparar_precios` | Consultas grandes (otros cines, ciudades, comparaciones). Solo texto, sin tarjeta |
 
 Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.

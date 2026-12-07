@@ -62,6 +62,16 @@
   .restriccion.no::before { background: var(--t-exito); }
   .restriccion.si::before { background: var(--t-aviso); }
 
+  .boton {
+    font: inherit; font-size: var(--t-cuerpo); font-weight: var(--t-destacado); cursor: pointer;
+    width: 100%; min-height: 36px; padding: 0 12px; border-radius: var(--t-radio-md);
+    border: var(--t-ancho-borde) solid var(--color-border-primary, light-dark(rgb(31 30 29 / 40%), rgb(222 220 209 / 40%)));
+    background: transparent; color: var(--t-texto);
+  }
+  .boton:hover { background: var(--t-fondo-2); }
+  .boton:focus-visible { outline: 2px solid var(--color-ring-primary, currentColor); outline-offset: 2px; }
+  @media (pointer: coarse) { .boton { min-height: 44px; } }
+
   .cine-nombre { margin: 0 0 2px; font-size: var(--t-cuerpo); font-weight: var(--t-destacado); display: flex; gap: 6px; align-items: baseline; }
   .formato { font-size: var(--t-nota); font-weight: var(--t-normal); color: var(--t-texto-3); }
   .dia { padding: 6px 0; }

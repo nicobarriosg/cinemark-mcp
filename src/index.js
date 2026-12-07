@@ -144,15 +144,25 @@ function createServer() {
         "película tiene restricción de distribuidora. No repitas los horarios. No menciones promociones bancarias salvo que las pida.",
       inputSchema: z.object({
         pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id. Ej: 'Duna', 'Spider-Man'."),
+        cine: z.string().optional().describe("Solo si el usuario pide UN cine (ej: 'Maipú', 'Oeste'). Sin él: los dos cines habituales."),
         fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD."),
         formato: z.string().optional().describe("Por defecto solo '2D' normal. Otro formato ('XD', 'IMAX', 'DBOX'…) o 'todos' solo si el usuario lo pide."),
       }),
       annotations: readOnly,
       _meta: { ui: { resourceUri: UI_URI } },
     },
-    async (args) => {
+    async ({ cine, ...args }) => {
       try {
-        const data = await compararPrecios({ ...args, cine_ids: favoritos() }, env.SALES_CHANNEL_TOKEN || "WWW");
+        let cine_ids = favoritos();
+        if (cine) {
+          // Un cine: primero entre los habituales; si no está, en todo Chile.
+          const todos = await listarCines({ buscar: cine });
+          const fav = todos.filter((c) => cine_ids.includes(c.id));
+          const elegido = (fav.length ? fav : todos)[0];
+          if (!elegido) throw new Error(`No encontré un cine Cinemark que coincida con "${cine}".`);
+          cine_ids = [elegido.id];
+        }
+        const data = await compararPrecios({ ...args, cine_ids }, env.SALES_CHANNEL_TOKEN || "WWW");
         return { content: [{ type: "text", text: JSON.stringify(compacto(data)) }], structuredContent: data };
       } catch (e) {
         return fail(e);

@@ -35,6 +35,15 @@ function abreviaIdioma(i) {
   return n.startsWith("sub") ? "Sub" : n.startsWith("dob") ? "Dob" : i;
 }
 
+async function abrir(url) {
+  try {
+    const r = await app.openLink({ url });
+    if (r?.isError) window.open(url, "_blank", "noopener");
+  } catch {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
 // Ícono de butaca de cine (respaldo, asiento y apoyabrazos), coloreado según disponibilidad.
 function butaca(color, etiqueta) {
   const NS = "http://www.w3.org/2000/svg";
@@ -104,9 +113,12 @@ function render() {
   const unDia = dias.length <= 1;
   const formatos = new Set(filas.map((f) => f.formato));
 
+  // Botón de compra solo cuando se consulta un único cine.
+  const unCine = (datos.cines?.length ?? 0) === 1;
   const izquierda = el("div", { class: "izquierda" },
     p.poster ? el("img", { class: "poster", src: p.poster, alt: p.titulo }) : el("div", { class: "poster", role: "img", "aria-label": p.titulo }),
-    textoRestriccion(p));
+    textoRestriccion(p),
+    unCine && p.url ? el("button", { class: "boton", onclick: () => abrir(p.url), title: "Abrir en cinemark.cl" }, "Comprar") : null);
 
   const derecha = el("div", { class: "derecha" });
 
