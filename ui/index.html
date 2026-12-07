@@ -104,6 +104,14 @@
   .hora .r { color: var(--medio); font-size: 10.5px; font-weight: 700; }
   .butaca { width: 14px; height: 14px; flex: none; display: block; }
 
+  /* Un solo día: cines lado a lado */
+  .un-dia {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 18px;
+    margin-top: 14px; border-top: 1px dashed var(--color-border-primary);
+  }
+  .cine-col { padding: 12px 0 4px; }
+  .etiqueta-col { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
+
   /* Celular: cada cine con sus días uno debajo del otro */
   @media (max-width: 520px) {
     .fila { display: block; padding: 10px 0 4px; }

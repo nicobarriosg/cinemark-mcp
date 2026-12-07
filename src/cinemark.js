@@ -182,7 +182,21 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
   // Quita las funciones de hoy que ya empezaron y cualquier fecha pasada.
   const hoy = hoyChile(), ahora = ahoraChile();
   sesiones = sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora));
-  if (formato) sesiones = sesiones.filter((s) => norm(s.formato).includes(norm(formato)));
+  // Formato: por defecto solo la 2D normal (sin XD, DBOX, Premier, etc.). "todos" muestra todo.
+  // Si la película no tiene 2D normal en esos cines, se muestran todos los formatos con un aviso.
+  let avisoFormato = null;
+  const f = norm(formato ?? "2d").trim();
+  if (f !== "todos" && f !== "todo") {
+    const filtradas = f === "2d"
+      ? sesiones.filter((s) => norm(s.formato).trim() === "2d")
+      : sesiones.filter((s) => norm(s.formato).includes(f));
+    if (filtradas.length === 0 && sesiones.length > 0) {
+      const disponibles = [...new Set(sesiones.map((s) => s.formato))].join(", ");
+      avisoFormato = `No hay funciones en ${formato ?? "2D"}; se muestran los formatos disponibles (${disponibles}).`;
+    } else {
+      sesiones = filtradas;
+    }
+  }
 
   // Un precio por día + cine + formato (el precio cambia según el día, no entre horarios del mismo día).
   const grupos = new Map();
@@ -254,6 +268,8 @@ export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, forma
     cines: cines.map((c) => c.nombre),
     cines_consultados: cines.length,
     filas,
-    ...(grupos.size > MAX_GRUPOS ? { nota: `Se muestran ${MAX_GRUPOS} de ${grupos.size} combinaciones cine/formato.` } : {}),
+    ...(avisoFormato || grupos.size > MAX_GRUPOS
+      ? { nota: [avisoFormato, grupos.size > MAX_GRUPOS ? `Se muestran ${MAX_GRUPOS} de ${grupos.size} combinaciones cine/formato.` : null].filter(Boolean).join(" ") }
+      : {}),
   };
 }

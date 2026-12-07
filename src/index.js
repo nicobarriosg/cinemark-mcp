@@ -132,7 +132,7 @@ function createServer() {
         ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña'). Sin ella ni cine_ids: los cines favoritos."),
         cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
         fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD. Nunca muestra funciones que ya empezaron."),
-        formato: z.string().optional().describe("Filtra por formato: '2D', 'IMAX', 'XD', 'DBOX', '4D', 'PREMIER'…"),
+        formato: z.string().optional().describe("Por defecto solo '2D' normal. Usa otro ('XD', 'IMAX', 'DBOX', '4D', 'PREMIER'…) o 'todos' solo si el usuario lo pide."),
         incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias (ej. Banco Falabella). Por defecto no; solo si el usuario las pide."),
       }),
       annotations: readOnly,

@@ -129,7 +129,9 @@ function render() {
   const lugar = datos.ciudad ?? (datos.cines?.length && datos.cines.length <= 3
     ? datos.cines.map((c) => c.replace(/^Cinemark\s+/i, "")).join(" y ")
     : null);
-  const meta = [rangoLegible(datos.dias), lugar, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
+  const formatos = [...new Set(filas.map((f) => f.formato))];
+  const formatoUnico = formatos.length === 1 ? formatos[0] : null;
+  const meta = [rangoLegible(datos.dias), lugar, formatoUnico, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
   const dias = datos.dias?.length ? datos.dias : [...new Set(filas.map((f) => f.fecha).filter(Boolean))];
 
   const afiche = el("div", { class: "columna-afiche" },
@@ -168,8 +170,8 @@ function render() {
     // Con pocos días, los días van como columnas. Si hay más de 4 días (desde el jueves Cinemark
     // publica hasta 7), se da vuelta: cines como columnas y días como filas, para que siempre quepa.
     const transpuesta = diasLista.length > 4 && ordenadas.length < diasLista.length;
-    const etiquetaGrupo = (g) => [el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")), el("span", { class: "formato" }, g.formato)];
-    const textoGrupo = (g) => `${g.cine.replace(/^Cinemark\s+/i, "")} ${g.formato}`;
+    const etiquetaGrupo = (g) => [el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")), formatoUnico ? null : el("span", { class: "formato" }, g.formato)];
+    const textoGrupo = (g) => `${g.cine.replace(/^Cinemark\s+/i, "")}${formatoUnico ? "" : " " + g.formato}`;
     const textoDia = (d) => (d === "_" ? "" : diaCorto(d));
     const columnas = transpuesta ? ordenadas : diasLista;
     const renglones = transpuesta ? diasLista : ordenadas;
@@ -186,6 +188,21 @@ function render() {
           el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
         el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
     };
+
+    if (diasLista.length === 1) {
+      const d = diasLista[0];
+      lista.append(el("div", { class: "un-dia" },
+        ordenadas.map((g) => {
+          const c = celda(g, d);
+          c.classList.add("cine-col");
+          c.removeAttribute("data-etiqueta");
+          c.prepend(el("div", { class: "etiqueta-col" }, etiquetaGrupo(g)));
+          return c;
+        })));
+      if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
+      root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista));
+      return;
+    }
 
     const tabla = el("div", { class: `semana${transpuesta ? " transpuesta" : ""}`, role: "table", style: `--cols:${columnas.length}` },
       el("div", { class: "fila cabecera-dias", role: "row" },
