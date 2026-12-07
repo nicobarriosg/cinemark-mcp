@@ -10,7 +10,8 @@ Servidor MCP para consultar cartelera, funciones y precios de **Cinemark Chile**
 | `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id`, con `restriccion` (etiqueta RESTRICCIÓN de la distribuidora) |
 | `funciones` | Horarios de una película en uno o varios cines, con butacas disponibles |
 | `precios` | Precios de las entradas de una función, en pesos (total, sin cargo y cargo por servicio) |
-| `comparar_precios` | Película → precios y horarios de toda la semana publicada (hasta el miércoles) en los cines favoritos (`CINES_FAVORITOS` en wrangler.toml), o en otra ciudad/cines/fecha si se pide. Tarjeta visual con la semana completa (días como columnas). Por defecto solo 2D (`formato: "todos"` para ver todo). Promos bancarias solo con `incluir_promos` |
+| `ver_pelicula` | **Principal.** Una película en los cines favoritos (`CINES_FAVORITOS`): tarjeta con el afiche, si tiene restricción y el precio con las funciones por día. Solo 2D por defecto |
+| `comparar_precios` | Consultas grandes (otros cines, ciudades, comparaciones). Solo texto, sin tarjeta |
 
 Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.
 
@@ -27,7 +28,7 @@ En Claude: **Configuración → Conectores → Agregar conector personalizado** 
 
 ## Interfaz (MCP App)
 
-`comparar_precios` se muestra en Claude como una tarjeta interactiva. El código está en `ui/` y se empaqueta en `src/ui.generated.js` (se sube al repo para que Cloudflare no tenga que compilarlo). El Worker sirve el JS en `/ui/app-<hash>.js` y el recurso `ui://` es solo un HTML liviano que lo importa. Si cambias algo en `ui/`:
+`ver_pelicula` se muestra en Claude como una tarjeta con el estilo nativo de Claude. El código está en `ui/` y se empaqueta en `src/ui.generated.js` (se sube al repo para que Cloudflare no tenga que compilarlo). El Worker sirve el JS en `/ui/app-<hash>.js` y el recurso `ui://` es solo un HTML liviano que lo importa. Si cambias algo en `ui/`:
 
 ```
 npm install

@@ -11,7 +11,7 @@ import { cartelera, compararPrecios, funciones, listarCines, precios } from "./c
 import { APP_JS, APP_JS_PATH, UI_VERSION, uiHtml } from "./ui.generated.js";
 
 // La URI cambia con cada versión de la vista: Claude guarda la vista por URI.
-const UI_URI = `ui://cinemark/comparar-precios-${UI_VERSION}.html`;
+const UI_URI = `ui://cinemark/pelicula-${UI_VERSION}.html`;
 const ORIGEN_POR_DEFECTO = "https://cinemark-mcp.nicoabg.workers.dev";
 let origen = ORIGEN_POR_DEFECTO; // se actualiza con la URL real en cada request
 
@@ -98,11 +98,20 @@ function createServer() {
     safe((args) => precios(args, env.SALES_CHANNEL_TOKEN || "WWW"))
   );
 
+  const favoritos = () => String(env.CINES_FAVORITOS ?? "").split(",").map((x) => Number(x.trim())).filter(Boolean);
+  const NOTA_PRECIOS = "Los precios NO incluyen el cargo por servicio de la compra online (cargo_servicio, ~$700 por entrada). Muéstralos así, sin sumarlo.";
+  // Para el modelo: versión compacta (sin ids internos de sesión).
+  const compacto = (data) => ({
+    nota_precios: NOTA_PRECIOS,
+    ...data,
+    filas: data.filas.map(({ horarios, ...f }) => ({ ...f, horarios: horarios.map((h) => `${h.hora} ${h.idioma ?? ""}`.trim()) })),
+  });
+
   registerAppResource(
     server,
-    "Comparador de precios Cinemark",
+    "Película en mis cines",
     UI_URI,
-    { description: "Tabla de funciones y precios por cine, ordenada del más barato al más caro." },
+    { description: "Afiche, restricción y funciones con precio por día en los cines favoritos." },
     async () => ({
       contents: [
         {
@@ -121,45 +130,60 @@ function createServer() {
     })
   );
 
+  // Herramienta principal y visual: una película en los cines favoritos.
   registerAppTool(
     server,
-    "comparar_precios",
+    "ver_pelicula",
     {
-      title: "Cinemark: comparar precios",
+      title: "Cinemark: horarios y precios",
       description:
-        "Compara en una sola llamada los precios y horarios de una película. Por defecto revisa los cines favoritos del usuario " +
-        "(Mallplaza Oeste y Mid Mall Maipú) y TODA la semana publicada (Cinemark publica hasta el miércoles; el precio cambia según el día). " +
-        "Usa 'ciudad' o 'cine_ids' solo si el usuario pide otros cines, y 'fecha' solo si pide un día puntual. " +
-        "Usa esta herramienta para preguntas como '¿dónde está más barato ver X hoy en Santiago?'. Muestra una tarjeta visual ordenada por precio; " +
-        "no repitas la tabla completa en tu respuesta, resume lo importante (el más barato, diferencias de formato) y menciona siempre si la " +
-        "película tiene restricción de distribuidora (pelicula.restriccion), porque con restricción no aplican convenios ni la mayoría de los descuentos. " +
-        "No menciones promociones bancarias salvo que el usuario las pida (incluir_promos).",
+        "Herramienta principal. Muestra una tarjeta visual con los horarios y el precio de UNA película en los cines habituales del " +
+        "usuario (Mallplaza Oeste y Mid Mall Maipú), para toda la semana publicada (hasta el miércoles) o un día puntual. " +
+        "Úsala siempre que el usuario pregunte por horarios o precios de una película sin pedir otros cines. " +
+        "La tarjeta ya muestra todo: responde con 1 o 2 frases como máximo (por ejemplo el día y cine más barato) y menciona si la " +
+        "película tiene restricción de distribuidora. No repitas los horarios. No menciones promociones bancarias salvo que las pida.",
       inputSchema: z.object({
         pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id. Ej: 'Duna', 'Spider-Man'."),
-        ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña'). Sin ella ni cine_ids: los cines favoritos."),
-        cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
-        fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD. Nunca muestra funciones que ya empezaron."),
-        formato: z.string().optional().describe("Por defecto solo '2D' normal. Usa otro ('XD', 'IMAX', 'DBOX', '4D', 'PREMIER'…) o 'todos' solo si el usuario lo pide."),
-        incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias (ej. Banco Falabella). Por defecto no; solo si el usuario las pide."),
+        fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD."),
+        formato: z.string().optional().describe("Por defecto solo '2D' normal. Otro formato ('XD', 'IMAX', 'DBOX'…) o 'todos' solo si el usuario lo pide."),
       }),
       annotations: readOnly,
       _meta: { ui: { resourceUri: UI_URI } },
     },
     async (args) => {
       try {
-        const favoritos = String(env.CINES_FAVORITOS ?? "").split(",").map((x) => Number(x.trim())).filter(Boolean);
-        const usarFavoritos = !args.ciudad && !args.cine_ids?.length && favoritos.length > 0;
-        const data = await compararPrecios(
-          usarFavoritos ? { ...args, cine_ids: favoritos } : args,
-          env.SALES_CHANNEL_TOKEN || "WWW"
-        );
-        // Para el modelo: versión compacta (sin ids internos de sesión).
-        const resumen = {
-          nota_precios: "Los precios NO incluyen el cargo por servicio de la compra online (cargo_servicio, ~$700 por entrada). Muéstralos así, sin sumarlo.",
-          ...data,
-          filas: data.filas.map(({ horarios, ...f }) => ({ ...f, horarios: horarios.map((h) => `${h.hora} ${h.idioma ?? ""}`.trim()) })),
-        };
-        return { content: [{ type: "text", text: JSON.stringify(resumen) }], structuredContent: data };
+        const data = await compararPrecios({ ...args, cine_ids: favoritos() }, env.SALES_CHANNEL_TOKEN || "WWW");
+        return { content: [{ type: "text", text: JSON.stringify(compacto(data)) }], structuredContent: data };
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  // Consultas grandes (otros cines, ciudades, comparaciones): solo texto, sin tarjeta.
+  server.registerTool(
+    "comparar_precios",
+    {
+      title: "Cinemark: comparar precios (texto)",
+      description:
+        "Solo para consultas grandes: otros cines, otra ciudad, muchos cines o comparaciones amplias. Devuelve datos para responder " +
+        "en TEXTO (sin tarjeta visual); resume en una lista o tabla corta. Para una película en los cines habituales usa 'ver_pelicula'. " +
+        "Menciona si la película tiene restricción de distribuidora. No menciones promociones bancarias salvo que las pida (incluir_promos).",
+      inputSchema: z.object({
+        pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id."),
+        ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña'). Sin ella ni cine_ids: los cines favoritos."),
+        cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
+        fecha: z.string().optional().describe("'semana' (por defecto), 'hoy', 'mañana' o YYYY-MM-DD."),
+        formato: z.string().optional().describe("Por defecto solo '2D' normal; otro o 'todos' solo si el usuario lo pide."),
+        incluir_promos: z.boolean().optional().describe("Incluir promociones bancarias (ej. Banco Falabella). Solo si el usuario las pide."),
+      }),
+      annotations: readOnly,
+    },
+    async (args) => {
+      try {
+        const usarFavoritos = !args.ciudad && !args.cine_ids?.length;
+        const data = await compararPrecios(usarFavoritos ? { ...args, cine_ids: favoritos() } : args, env.SALES_CHANNEL_TOKEN || "WWW");
+        return { content: [{ type: "text", text: JSON.stringify(compacto(data)) }] };
       } catch (e) {
         return fail(e);
       }
@@ -188,7 +212,7 @@ export default {
       return Response.json({
         nombre: "cinemark-chile",
         mcp: `${url.origin}/mcp`,
-        herramientas: ["listar_cines", "cartelera", "funciones", "precios", "comparar_precios"],
+        herramientas: ["listar_cines", "cartelera", "funciones", "precios", "ver_pelicula", "comparar_precios"],
       });
     }
     return mcp(request, env, ctx);

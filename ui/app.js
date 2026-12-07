@@ -29,39 +29,10 @@ function diaCorto(iso) {
   return aFecha(iso).toLocaleDateString("es-CL", { weekday: "short", day: "numeric" }).replace(".", "");
 }
 
-function rangoLegible(dias) {
-  if (!dias?.length) return null;
-  const largo = (iso) => aFecha(iso).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
-  if (dias.length === 1) { const t = largo(dias[0]); return datos?.hoy === dias[0] ? `Hoy, ${t}` : t[0].toUpperCase() + t.slice(1); }
-  return `Hasta el ${largo(dias.at(-1))}`;
-}
-
-function duracion(min) {
-  if (!min) return null;
-  const h = Math.floor(min / 60), m = min % 60;
-  return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
-}
-
 function abreviaIdioma(i) {
   if (!i) return "";
   const n = i.toLowerCase();
   return n.startsWith("sub") ? "Sub" : n.startsWith("dob") ? "Dob" : i;
-}
-
-// "BANCO FALABELLA 2D IMAX" → "Banco Falabella"
-function nombrePromo(n) {
-  if (!n) return "Promo";
-  const base = n.replace(/\s+(2D|3D|4D|XD|IMAX|DBOX|PREMIER|PALCO|SALA)\b.*$/i, "").trim() || n;
-  return base.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
-}
-
-async function abrir(url) {
-  try {
-    const r = await app.openLink({ url });
-    if (r?.isError) window.open(url, "_blank", "noopener");
-  } catch {
-    window.open(url, "_blank", "noopener");
-  }
 }
 
 // Ícono de butaca de cine (respaldo, asiento y apoyabrazos), coloreado según disponibilidad.
@@ -118,119 +89,69 @@ function hora(h, restriccionPelicula) {
   );
 }
 
-function bloqueRestriccion(p) {
+function textoRestriccion(p) {
   if (p.restriccion == null) return null;
-  return el("span", { class: `insignia ${p.restriccion ? "aviso" : "exito"}` },
+  return el("p", { class: `restriccion ${p.restriccion ? "si" : "no"}` },
     p.restriccion ? "Con restricción" : "Sin restricción");
 }
 
+// Afiche grande a la izquierda con la restricción debajo; a la derecha, cada cine con su precio y funciones por día.
 function render() {
   if (!datos) return;
   const { pelicula: p, filas } = datos;
-  const lugar = datos.ciudad ?? (datos.cines?.length && datos.cines.length <= 3
-    ? datos.cines.map((c) => c.replace(/^Cinemark\s+/i, "")).join(" y ")
-    : null);
-  const formatos = [...new Set(filas.map((f) => f.formato))];
-  const formatoUnico = formatos.length === 1 ? formatos[0] : null;
-  const meta = [rangoLegible(datos.dias), lugar, formatoUnico, duracion(p.duracion_min), p.clasificacion].filter(Boolean);
+  const precioDe = (f) => f.precio_general ?? f.precio_promo ?? null;
   const dias = datos.dias?.length ? datos.dias : [...new Set(filas.map((f) => f.fecha).filter(Boolean))];
+  const unDia = dias.length <= 1;
+  const formatos = new Set(filas.map((f) => f.formato));
 
-  const afiche = el("div", { class: "columna-afiche" },
-    p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }));
-  const acciones = el("div", { class: "acciones" },
-    el("button", { class: "boton", onclick: () => abrir(p.url) }, "Comprar en Cinemark"));
+  const izquierda = el("div", { class: "izquierda" },
+    p.poster ? el("img", { class: "poster", src: p.poster, alt: p.titulo }) : el("div", { class: "poster", role: "img", "aria-label": p.titulo }),
+    textoRestriccion(p));
 
-  // Resumen del más barato, arriba (en vez de una etiqueta dentro de la tabla).
-  const conPrecio = filas.filter((f) => (f.precio_general ?? f.precio_promo) != null);
-  const masBarata = conPrecio.reduce((m, f) => ((f.precio_general ?? f.precio_promo) < (m.precio_general ?? m.precio_promo) ? f : m), conPrecio[0]);
-  const variosPrecios = new Set(conPrecio.map((f) => f.precio_general ?? f.precio_promo)).size > 1;
-  let resumen = null;
-  if (masBarata && variosPrecios) {
-    const cuando = dias.length > 1 && masBarata.fecha ? diaCorto(masBarata.fecha) : null;
-    const cuandoTxt = cuando ? (["Hoy", "Mañana"].includes(cuando) ? ` ${cuando.toLowerCase()}` : ` el ${cuando}`) : "";
-    resumen = el("span", { class: "insignia exito" },
-      `Más barato${cuandoTxt} en ${masBarata.cine.replace(/^Cinemark\s+/i, "")}: ${dinero(masBarata.precio_general ?? masBarata.precio_promo)}`);
-  }
-
-  const info = el("div", { class: "info" },
-    el("h1", { class: "titulo" }, p.titulo),
-    el("p", { class: "meta" }, meta.map((m) => el("span", {}, m))),
-    el("div", { class: "insignias" }, bloqueRestriccion(p), resumen));
-
-  const lista = el("div", { class: "lista" });
+  const derecha = el("div", { class: "derecha" });
 
   if (filas.length === 0) {
     const preventa = p.estado === "PRESALE" && p.estreno;
-    lista.append(el("p", { class: "vacio" },
+    derecha.append(el("p", { class: "vacio" },
       preventa
-        ? `Está en preventa: se estrena el ${p.estreno.split("-").reverse().join("/")}. Pide los precios para esa fecha.`
-        : "No quedan funciones en los cines consultados. Prueba con otro día u otra ciudad."));
+        ? `En preventa: se estrena el ${p.estreno.split("-").reverse().join("/")}.`
+        : "No quedan funciones en tus cines."));
   } else {
-    const precioDe = (f) => f.precio_general ?? f.precio_promo ?? null;
+    const conPrecio = filas.map(precioDe).filter((x) => x != null);
+    const minimo = Math.min(...conPrecio);
+    const variosPrecios = new Set(conPrecio).size > 1;
 
-    // Filas = cine + formato; columnas = días. Cada celda: precio con los horarios debajo.
+    // Un bloque por cine (y formato, si hay más de uno).
     const grupos = new Map();
     for (const f of filas) {
       const k = `${f.cine_id}|${f.formato}`;
-      if (!grupos.has(k)) grupos.set(k, { cine: f.cine, formato: f.formato, porDia: {} });
-      grupos.get(k).porDia[f.fecha ?? "_"] = f;
+      if (!grupos.has(k)) grupos.set(k, { cine: f.cine, formato: f.formato, filas: [] });
+      grupos.get(k).filas.push(f);
     }
-    const minFila = (g) => Math.min(...Object.values(g.porDia).map(precioDe).filter((x) => x != null));
-    const ordenadas = [...grupos.values()].sort((a, b) => minFila(a) - minFila(b) || a.cine.localeCompare(b.cine));
-    const diasLista = dias.length ? dias : ["_"];
-    const minimo = Math.min(...filas.map(precioDe).filter((x) => x != null));
-    const hayVarios = new Set(filas.map(precioDe)).size > 1;
+    const orden = (datos.cines ?? []);
+    const bloques = [...grupos.values()].sort((a, b) =>
+      (orden.indexOf(a.cine) - orden.indexOf(b.cine)) || a.formato.localeCompare(b.formato));
 
-    // Con pocos días, los días van como columnas. Si hay más de 4 días (desde el jueves Cinemark
-    // publica hasta 7), se da vuelta: cines como columnas y días como filas, para que siempre quepa.
-    const transpuesta = diasLista.length > 4 && ordenadas.length < diasLista.length;
-    const etiquetaGrupo = (g) => [el("span", { class: "cine-nombre" }, g.cine.replace(/^Cinemark\s+/i, "")), formatoUnico ? null : el("span", { class: "formato" }, g.formato)];
-    const textoGrupo = (g) => `${g.cine.replace(/^Cinemark\s+/i, "")}${formatoUnico ? "" : " " + g.formato}`;
-    const textoDia = (d) => (d === "_" ? "" : diaCorto(d));
-    const columnas = transpuesta ? ordenadas : diasLista;
-    const renglones = transpuesta ? diasLista : ordenadas;
-
-    const celda = (g, d) => {
-      const f = g.porDia[d];
-      const etiqueta = transpuesta ? textoGrupo(g) : textoDia(d);
-      if (!f) return el("div", { class: "celda vacia", role: "cell", "data-etiqueta": etiqueta }, el("span", { class: "sin" }, "—"));
-      const precio = precioDe(f);
-      const esTop = hayVarios && precio === minimo;
-      return el("div", { class: `celda${esTop ? " top" : ""}`, role: "cell", "data-etiqueta": etiqueta },
-        el("span", { class: `precio num${esTop ? " barato" : ""}`, title: esTop ? "El más barato" : null }, f.error ? "Sin precio" : dinero(precio)),
-        f.precio_promo != null && f.precio_general != null &&
-          el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
-        el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
-    };
-
-    if (diasLista.length === 1) {
-      const d = diasLista[0];
-      lista.append(el("div", { class: "un-dia" },
-        ordenadas.map((g) => {
-          const c = celda(g, d);
-          c.classList.add("cine-col");
-          c.removeAttribute("data-etiqueta");
-          c.prepend(el("div", { class: "etiqueta-col" }, etiquetaGrupo(g)));
-          return c;
+    for (const g of bloques) {
+      const filasCine = g.filas.sort((a, b) => (a.fecha ?? "").localeCompare(b.fecha ?? ""));
+      derecha.append(el("section", { class: "cine" },
+        el("h2", { class: "cine-nombre" },
+          g.cine.replace(/^Cinemark\s+/i, ""),
+          formatos.size > 1 ? el("span", { class: "formato" }, g.formato) : null),
+        filasCine.map((f) => {
+          const precio = precioDe(f);
+          const barato = variosPrecios && precio === minimo;
+          return el("div", { class: "dia" },
+            el("div", { class: "dia-linea" },
+              unDia ? null : el("span", { class: "dia-nombre" }, diaCorto(f.fecha)),
+              el("span", { class: `precio num${barato ? " barato" : ""}` }, f.error ? "Sin precio" : dinero(precio))),
+            el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
         })));
-      if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
-      root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista, acciones));
-      return;
     }
-
-    const tabla = el("div", { class: `semana${transpuesta ? " transpuesta" : ""}`, role: "table", style: `--cols:${columnas.length}` },
-      el("div", { class: "fila cabecera-dias", role: "row" },
-        el("span", { class: "celda esquina", role: "columnheader" }),
-        columnas.map((c) => el("span", { class: "celda dia", role: "columnheader" }, transpuesta ? etiquetaGrupo(c) : textoDia(c)))),
-      renglones.map((r) => el("div", { class: "fila", role: "row" },
-        el("div", { class: "celda etiqueta", role: "rowheader" },
-          transpuesta ? el("span", { class: "dia-fila" }, textoDia(r)) : etiquetaGrupo(r)),
-        columnas.map((c) => (transpuesta ? celda(c, r) : celda(r, c))))));
-    lista.append(tabla);
-    if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
+    if (datos.nota) derecha.append(el("p", { class: "pie" }, datos.nota));
   }
 
-  root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista, acciones));
+  root.replaceChildren(el("article", { class: "tarjeta" }, izquierda, derecha));
 }
 
 function aplicarContexto(ctx) {
@@ -246,10 +167,9 @@ const app = new App({ name: "cinemark-precios", version: "1.0.0" }, {}, { autoRe
 function esqueleto() {
   const linea = (w, h = 12) => el("span", { class: "hueso", style: `width:${w};height:${h}px` });
   return el("article", { class: "tarjeta", "aria-busy": "true", "aria-label": "Buscando funciones" },
-    el("div", { class: "columna-afiche" }, el("div", { class: "poster hueso" })),
-    el("div", { class: "info" }, linea("70%", 18), linea("55%"), linea("28%", 20)),
-    el("div", { class: "lista" },
-      [0, 1].map(() => el("div", { class: "hueso-fila" }, linea("30%"), linea("22%", 18), linea("60%")))));
+    el("div", { class: "izquierda" }, el("div", { class: "poster hueso" }), linea("60%")),
+    el("div", { class: "derecha" },
+      [0, 1].map(() => el("div", { class: "hueso-bloque" }, linea("45%", 14), linea("30%", 18), linea("80%")))));
 }
 
 app.ontoolinput = () => {
