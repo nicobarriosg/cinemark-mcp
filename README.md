@@ -27,7 +27,7 @@ En Claude: **Configuración → Conectores → Agregar conector personalizado** 
 
 ## Interfaz (MCP App)
 
-`comparar_precios` se muestra en Claude como una tarjeta interactiva. El código está en `ui/` y se empaqueta en `src/ui.generated.js` (se sube al repo para que Cloudflare no tenga que compilarlo). Si cambias algo en `ui/`:
+`comparar_precios` se muestra en Claude como una tarjeta interactiva. El código está en `ui/` y se empaqueta en `src/ui.generated.js` (se sube al repo para que Cloudflare no tenga que compilarlo). El Worker sirve el JS en `/ui/app-<hash>.js` y el recurso `ui://` es solo un HTML liviano que lo importa. Si cambias algo en `ui/`:
 
 ```
 npm install

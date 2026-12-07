@@ -8,9 +8,11 @@ import { env } from "cloudflare:workers";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { cartelera, compararPrecios, funciones, listarCines, precios } from "./cinemark.js";
-import UI_HTML from "./ui.generated.js";
+import { APP_JS, APP_JS_PATH, uiHtml } from "./ui.generated.js";
 
-const UI_URI = "ui://cinemark/comparar-precios-v1.html";
+const UI_URI = "ui://cinemark/comparar-precios-v2.html";
+const ORIGEN_POR_DEFECTO = "https://cinemark-mcp.nicoabg.workers.dev";
+let origen = ORIGEN_POR_DEFECTO; // se actualiza con la URL real en cada request
 
 const readOnly = { readOnlyHint: true, openWorldHint: true, destructiveHint: false };
 
@@ -100,8 +102,8 @@ function createServer() {
         {
           uri: UI_URI,
           mimeType: RESOURCE_MIME_TYPE,
-          text: UI_HTML,
-          _meta: { ui: { csp: { resourceDomains: ["https://cdn.cinemark.cl"] }, prefersBorder: false } },
+          text: uiHtml(origen),
+          _meta: { ui: { csp: { resourceDomains: [origen, "https://cdn.cinemark.cl"] }, prefersBorder: false } },
         },
       ],
     })
@@ -131,6 +133,7 @@ function createServer() {
         const data = await compararPrecios(args, env.SALES_CHANNEL_TOKEN || "WWW");
         // Para el modelo: versión compacta (sin ids internos de sesión).
         const resumen = {
+          nota_precios: "Todos los precios ya incluyen el cargo por servicio; no lo sumes de nuevo.",
           ...data,
           filas: data.filas.map(({ horarios, ...f }) => ({ ...f, horarios: horarios.map((h) => `${h.hora} ${h.idioma ?? ""}`.trim()) })),
         };
@@ -149,6 +152,16 @@ const mcp = createMcpHandler(createServer, { route: "/mcp" });
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    origen = url.origin;
+    if (url.pathname === APP_JS_PATH) {
+      return new Response(APP_JS, {
+        headers: {
+          "content-type": "text/javascript; charset=utf-8",
+          "access-control-allow-origin": "*",
+          "cache-control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
     if (url.pathname === "/") {
       return Response.json({
         nombre: "cinemark-chile",
