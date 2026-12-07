@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Precios Cinemark</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    /* Fallbacks; Claude los reemplaza con sus variables de tema. */
+    --color-background-primary: light-dark(#ffffff, #1f1e1d);
+    --color-background-secondary: light-dark(#f5f4f2, #2a2927);
+    --color-text-primary: light-dark(#1d1c1b, #f1efe9);
+    --color-text-secondary: light-dark(#5e5c57, #b9b5ac);
+    --color-text-tertiary: light-dark(#8a877f, #8e8a81);
+    --color-border-primary: light-dark(#dedbd3, #3b3936);
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --border-radius-md: 10px;
+
+    --butaca: light-dark(#a3122f, #ff6b81);
+    --butaca-suave: light-dark(#a3122f14, #ff6b8122);
+    --oro: light-dark(#8a6400, #f2c14e);
+    --oro-suave: light-dark(#f2c14e33, #f2c14e22);
+    --libre: light-dark(#2f7d4f, #6fd394);
+    --medio: light-dark(#b07400, #f2b84b);
+    --lleno: light-dark(#b3261e, #ff8a80);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--color-background-primary); }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-text-primary);
+    font-size: 14px;
+    line-height: 1.45;
+    padding: 4px 2px 8px;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Cabecera de la película */
+  .cabecera { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .poster {
+    width: 58px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover;
+    background: var(--color-background-secondary); box-shadow: 0 1px 0 var(--color-border-primary);
+  }
+  .titulo { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  .meta { margin: 3px 0 0; color: var(--color-text-secondary); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .acciones { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  button {
+    font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--color-border-primary);
+    background: var(--color-background-primary); color: var(--color-text-primary); padding: 5px 12px; font-size: 13px;
+  }
+  button:focus-visible { outline: 2px solid var(--butaca); outline-offset: 2px; }
+  .comprar { background: var(--butaca); border-color: var(--butaca); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .comprar { color: #1f1e1d; } }
+  :root[data-theme="dark"] .comprar { color: #1f1e1d; }
+  :root[data-theme="light"] .comprar { color: #fff; }
+
+  .orden { display: inline-flex; border: 1px solid var(--color-border-primary); border-radius: 999px; padding: 2px; }
+  .orden button { border: 0; padding: 3px 10px; background: transparent; color: var(--color-text-secondary); }
+  .orden button[aria-pressed="true"] { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 600; }
+
+  /* Entradas */
+  .entradas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .entrada {
+    --muesca: 9px;
+    position: relative; display: grid; grid-template-columns: 1fr auto;
+    background: var(--color-background-primary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-md);
+  }
+  .entrada.top { border-color: var(--oro); box-shadow: 0 0 0 3px var(--oro-suave); }
+  .cuerpo { padding: 11px 14px 12px; min-width: 0; }
+  .cine { margin: 0; font-weight: 600; font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .formato { font-size: 12px; font-weight: 600; color: var(--butaca); background: var(--butaca-suave); padding: 1px 7px; border-radius: 4px; }
+  .marca-top { font-size: 12px; font-weight: 600; color: var(--oro); }
+
+  .horarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hora {
+    display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center;
+    padding: 4px 8px 5px; border-radius: 6px; background: var(--color-background-secondary); font-size: 13px;
+  }
+  .hora b { font-weight: 600; }
+  .hora small { color: var(--color-text-tertiary); font-size: 11.5px; }
+  .ocupacion { grid-column: 1 / -1; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--color-border-primary); overflow: hidden; }
+  .ocupacion i { display: block; height: 100%; border-radius: 2px; }
+
+  /* Talón con perforación */
+  .talon {
+    position: relative; padding: 11px 16px 12px 18px; min-width: 132px; text-align: right;
+    border-left: 2px dashed var(--color-border-primary);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .talon::before, .talon::after {
+    content: ""; position: absolute; left: calc(-1 * var(--muesca) - 1px); width: calc(var(--muesca) * 2); height: var(--muesca);
+    background: var(--color-background-primary); border: 1px solid var(--color-border-primary);
+  }
+  .talon::before { top: -1px; border-top: 0; border-radius: 0 0 var(--muesca) var(--muesca); }
+  .talon::after { bottom: -1px; border-bottom: 0; border-radius: var(--muesca) var(--muesca) 0 0; }
+  .entrada.top .talon::before, .entrada.top .talon::after { border-color: var(--oro); }
+  .precio { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .precio-label { color: var(--color-text-tertiary); font-size: 11.5px; }
+  .promo { margin-top: 6px; font-size: 12.5px; color: var(--color-text-secondary); }
+  .promo strong { color: var(--color-text-primary); font-weight: 650; }
+
+  .pie { margin-top: 10px; color: var(--color-text-tertiary); font-size: 12px; }
+  .vacio, .cargando { padding: 18px 4px; color: var(--color-text-secondary); }
+  .cargando::after { content: ""; display: inline-block; width: 1ch; animation: puntos 1.2s steps(4) infinite; overflow: hidden; vertical-align: bottom; }
+  @keyframes puntos { 0% { width: 0 } 100% { width: 3ch } }
+  @media (prefers-reduced-motion: reduce) { .cargando::after { animation: none; content: "…"; } }
+
+  @media (max-width: 420px) {
+    .entrada { grid-template-columns: 1fr; }
+    .talon { border-left: 0; border-top: 2px dashed var(--color-border-primary); text-align: left; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 10px; padding: 10px 14px; }
+    .talon .promo { flex-basis: 100%; }
+    .talon::before, .talon::after { display: none; }
+    .promo { margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+  <main id="app"><p class="cargando">Buscando funciones</p></main>
+  <script>/*__APP_JS__*/</script>
+</body>
+</html>

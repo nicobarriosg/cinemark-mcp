@@ -109,3 +109,122 @@ export async function precios({ cine_id, sesion_id }, token = "WWW") {
       }),
     }));
 }
+
+// ---------- comparar_precios ----------
+
+const ahoraChile = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date());
+
+// Workers permite 50 subrequests por invocación (plan gratis): 3 fijas + 1 por cine/formato.
+const MAX_GRUPOS = 40;
+
+async function buscarPelicula(pelicula) {
+  const pelis = await bff("/cinema/movies");
+  const q = norm(pelicula);
+  const porId = pelis.find((p) => String(p.corporateId) === String(pelicula).trim());
+  if (porId) return porId;
+  const palabras = q.split(/[^a-z0-9]+/).filter(Boolean);
+  const candidatas = pelis.filter((p) => {
+    const t = norm(p.title);
+    return t.includes(q) || palabras.every((w) => t.split(/[^a-z0-9]+/).includes(w) || (w.length > 3 && t.includes(w)));
+  });
+  if (candidatas.length === 0) {
+    throw new Error(`No encontré "${pelicula}" en la cartelera de Cinemark. Usa 'cartelera' para ver los títulos.`);
+  }
+  // Prioriza: título exacto, luego en cartelera (no preventa), luego el título más corto.
+  const rank = (p) => [norm(p.title) === q ? 0 : 1, p.status === "SHOWING_NOW" ? 0 : 1, p.title.length];
+  return candidatas.sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2];
+  })[0];
+}
+
+function minPor(entradas) {
+  return entradas.reduce((m, e) => (e.precio_total != null && (!m || e.precio_total < m.precio_total) ? e : m), null);
+}
+
+export async function compararPrecios({ pelicula, ciudad, cine_ids, fecha, formato }, token = "WWW") {
+  const dia = !fecha || fecha === "hoy" ? hoyChile() : fecha;
+  const [peli, todos] = await Promise.all([buscarPelicula(pelicula), listarCines({})]);
+
+  let cines = todos;
+  if (cine_ids?.length) cines = todos.filter((c) => cine_ids.includes(c.id));
+  else if (ciudad) {
+    const q = norm(ciudad);
+    cines = todos.filter((c) => norm(`${c.ciudad} ${c.nombre} ${c.direccion}`).includes(q));
+  }
+  if (cines.length === 0) throw new Error(`No hay cines Cinemark que coincidan con "${ciudad ?? cine_ids}".`);
+  cines = cines.slice(0, 25);
+  const nombreCine = Object.fromEntries(cines.map((c) => [c.id, c.nombre]));
+
+  let sesiones = await funciones({ pelicula_id: peli.corporateId, cine_ids: cines.map((c) => c.id), fecha: dia });
+  if (dia === hoyChile()) {
+    const ahora = ahoraChile();
+    sesiones = sesiones.filter((s) => s.hora >= ahora);
+  }
+  if (formato) sesiones = sesiones.filter((s) => norm(s.formato).includes(norm(formato)));
+
+  // Un precio por cine + formato (el precio no cambia entre horarios del mismo día y formato).
+  const grupos = new Map();
+  for (const s of sesiones) {
+    const k = `${s.cine_id}|${s.formato}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(s);
+  }
+  const lista = [...grupos.values()].slice(0, MAX_GRUPOS);
+
+  const filas = await Promise.all(
+    lista.map(async (ses) => {
+      const s0 = ses[0];
+      let general = null, promo = null, error = null;
+      try {
+        const cats = await precios({ cine_id: s0.cine_id, sesion_id: s0.sesion_id }, token);
+        const gen = cats.filter((c) => norm(c.categoria) === "general").flatMap((c) => c.entradas);
+        const otras = cats.filter((c) => norm(c.categoria) !== "general").flatMap((c) => c.entradas);
+        general = minPor(gen);
+        promo = minPor(otras);
+      } catch (e) {
+        error = String(e?.message ?? e);
+      }
+      return {
+        cine_id: s0.cine_id,
+        cine: nombreCine[s0.cine_id] ?? String(s0.cine_id),
+        formato: s0.formato,
+        precio_general: general?.precio_total ?? null,
+        precio_promo: promo?.precio_total ?? null,
+        promo_nombre: promo?.nombre ?? null,
+        promo_solo_tarjeta: promo?.solo_tarjeta ?? null,
+        cargo_servicio: (general ?? promo)?.cargo_servicio ?? null,
+        horarios: ses.map((s) => ({
+          sesion_id: s.sesion_id,
+          hora: s.hora,
+          idioma: s.idioma,
+          butacas_disponibles: s.butacas_disponibles,
+          capacidad: s.capacidad,
+        })),
+        ...(error ? { error } : {}),
+      };
+    })
+  );
+
+  const precioOrden = (f) => f.precio_general ?? f.precio_promo ?? Infinity;
+  filas.sort((a, b) => precioOrden(a) - precioOrden(b) || a.horarios[0].hora.localeCompare(b.horarios[0].hora));
+
+  return {
+    pelicula: {
+      id: peli.corporateId,
+      titulo: peli.title,
+      estado: peli.status,
+      estreno: peli.openingDate?.slice(0, 10) ?? null,
+      duracion_min: peli.runTime ?? null,
+      clasificacion: peli.rating ?? null,
+      poster: peli.posterUrl ?? null,
+      url: peli.slug ? `https://www.cinemark.cl/pelicula/${peli.slug}` : "https://www.cinemark.cl",
+    },
+    fecha: dia,
+    ciudad: ciudad ?? null,
+    cines_consultados: cines.length,
+    filas,
+    ...(grupos.size > MAX_GRUPOS ? { nota: `Se muestran ${MAX_GRUPOS} de ${grupos.size} combinaciones cine/formato.` } : {}),
+  };
+}

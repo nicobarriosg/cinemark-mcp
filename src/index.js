@@ -5,8 +5,12 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
+import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
-import { cartelera, funciones, listarCines, precios } from "./cinemark.js";
+import { cartelera, compararPrecios, funciones, listarCines, precios } from "./cinemark.js";
+import UI_HTML from "./ui.generated.js";
+
+const UI_URI = "ui://cinemark/comparar-precios-v1.html";
 
 const readOnly = { readOnlyHint: true, openWorldHint: true, destructiveHint: false };
 
@@ -86,6 +90,57 @@ function createServer() {
     safe((args) => precios(args, env.SALES_CHANNEL_TOKEN || "WWW"))
   );
 
+  registerAppResource(
+    server,
+    "Comparador de precios Cinemark",
+    UI_URI,
+    { description: "Tabla de funciones y precios por cine, ordenada del más barato al más caro." },
+    async () => ({
+      contents: [
+        {
+          uri: UI_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: UI_HTML,
+          _meta: { ui: { csp: { resourceDomains: ["https://cdn.cinemark.cl"] }, prefersBorder: false } },
+        },
+      ],
+    })
+  );
+
+  registerAppTool(
+    server,
+    "comparar_precios",
+    {
+      title: "Cinemark: comparar precios",
+      description:
+        "Compara en una sola llamada los precios y horarios de una película en todos los cines de una ciudad (o en cines específicos) para una fecha. " +
+        "Usa esta herramienta para preguntas como '¿dónde está más barato ver X hoy en Santiago?'. Muestra una tabla visual ordenada por precio; " +
+        "no repitas la tabla completa en tu respuesta, resume lo importante (el más barato, diferencias de formato).",
+      inputSchema: z.object({
+        pelicula: z.string().min(1).describe("Título (o parte) o pelicula_id. Ej: 'Duna', 'Spider-Man'."),
+        ciudad: z.string().optional().describe("Ciudad o parte del nombre del cine (ej: 'Santiago', 'Viña', 'Maipú'). Sin ella: todo Chile."),
+        cine_ids: z.array(z.number().int()).max(25).optional().describe("Ids de cines específicos; reemplaza a 'ciudad'."),
+        fecha: z.string().optional().describe("YYYY-MM-DD en hora de Chile, o 'hoy' (por defecto). Hoy solo muestra funciones que aún no empiezan."),
+        formato: z.string().optional().describe("Filtra por formato: '2D', 'IMAX', 'XD', 'DBOX', '4D', 'PREMIER'…"),
+      }),
+      annotations: readOnly,
+      _meta: { ui: { resourceUri: UI_URI } },
+    },
+    async (args) => {
+      try {
+        const data = await compararPrecios(args, env.SALES_CHANNEL_TOKEN || "WWW");
+        // Para el modelo: versión compacta (sin ids internos de sesión).
+        const resumen = {
+          ...data,
+          filas: data.filas.map(({ horarios, ...f }) => ({ ...f, horarios: horarios.map((h) => `${h.hora} ${h.idioma ?? ""}`.trim()) })),
+        };
+        return { content: [{ type: "text", text: JSON.stringify(resumen) }], structuredContent: data };
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
   return server;
 }
 
@@ -98,7 +153,7 @@ export default {
       return Response.json({
         nombre: "cinemark-chile",
         mcp: `${url.origin}/mcp`,
-        herramientas: ["listar_cines", "cartelera", "funciones", "precios"],
+        herramientas: ["listar_cines", "cartelera", "funciones", "precios", "comparar_precios"],
       });
     }
     return mcp(request, env, ctx);

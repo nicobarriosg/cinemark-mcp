@@ -10,6 +10,7 @@ Servidor MCP para consultar cartelera, funciones y precios de **Cinemark Chile**
 | `cartelera` | Películas en cartelera, de todo Chile o de un `cine_id` |
 | `funciones` | Horarios de una película en uno o varios cines, con butacas disponibles |
 | `precios` | Precios de las entradas de una función, en pesos (total, sin cargo y cargo por servicio) |
+| `comparar_precios` | Película + ciudad + fecha → todos los cines ordenados por precio, con tarjeta visual (MCP App) |
 
 Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.
 
@@ -23,6 +24,15 @@ No necesita configuración. `precios` usa el canal de venta web `WWW` (el mismo 
 - Endpoint MCP (Streamable HTTP, SDK oficial vía `agents/mcp/server`): `https://<worker>.workers.dev/mcp`
 
 En Claude: **Configuración → Conectores → Agregar conector personalizado** y pegar la URL de `/mcp`.
+
+## Interfaz (MCP App)
+
+`comparar_precios` se muestra en Claude como una tarjeta interactiva. El código está en `ui/` y se empaqueta en `src/ui.generated.js` (se sube al repo para que Cloudflare no tenga que compilarlo). Si cambias algo en `ui/`:
+
+```
+npm install
+npm run build:ui
+```
 
 ## Notas
 
