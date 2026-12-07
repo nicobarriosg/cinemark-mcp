@@ -108,7 +108,13 @@ function createServer() {
           uri: UI_URI,
           mimeType: RESOURCE_MIME_TYPE,
           text: uiHtml(origen),
-          _meta: { ui: { csp: { resourceDomains: [origen, "https://cdn.cinemark.cl"] }, prefersBorder: false } },
+          _meta: {
+            ui: {
+              // assets.claude.ai: la fuente de Claude (Anthropic Sans) que inyecta applyHostFonts.
+              csp: { resourceDomains: [origen, "https://cdn.cinemark.cl", "https://assets.claude.ai"] },
+              prefersBorder: false,
+            },
+          },
         },
       ],
     })

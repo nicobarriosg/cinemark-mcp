@@ -87,10 +87,11 @@ function butaca(color, etiqueta) {
   return svg;
 }
 
+// Colores semánticos de Claude (se adaptan solos a modo claro/oscuro).
 const NIVELES = {
-  libre: { color: "var(--libre)", texto: "Hay buena disponibilidad" },
-  medio: { color: "var(--medio)", texto: "Se está llenando" },
-  lleno: { color: "var(--lleno)", texto: "Quedan pocas butacas" },
+  libre: { color: "var(--color-text-success)", texto: "Hay buena disponibilidad" },
+  medio: { color: "var(--color-text-warning)", texto: "Se está llenando" },
+  lleno: { color: "var(--color-text-danger)", texto: "Quedan pocas butacas" },
 };
 
 function nivelOcupacion(libres, cap) {
@@ -119,7 +120,7 @@ function hora(h, restriccionPelicula) {
 
 function bloqueRestriccion(p) {
   if (p.restriccion == null) return null;
-  return el("p", { class: `restriccion ${p.restriccion ? "si" : "no"}` },
+  return el("span", { class: `insignia ${p.restriccion ? "aviso" : "exito"}` },
     p.restriccion ? "Con restricción" : "Sin restricción");
 }
 
@@ -135,13 +136,26 @@ function render() {
   const dias = datos.dias?.length ? datos.dias : [...new Set(filas.map((f) => f.fecha).filter(Boolean))];
 
   const afiche = el("div", { class: "columna-afiche" },
-    p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }),
-    el("button", { class: "comprar", onclick: () => abrir(p.url), title: "Abrir la película en cinemark.cl" }, "Comprar"));
+    p.poster ? el("img", { class: "poster", src: p.poster, alt: `Afiche de ${p.titulo}` }) : el("div", { class: "poster" }));
+  const acciones = el("div", { class: "acciones" },
+    el("button", { class: "boton", onclick: () => abrir(p.url) }, "Comprar en Cinemark"));
+
+  // Resumen del más barato, arriba (en vez de una etiqueta dentro de la tabla).
+  const conPrecio = filas.filter((f) => (f.precio_general ?? f.precio_promo) != null);
+  const masBarata = conPrecio.reduce((m, f) => ((f.precio_general ?? f.precio_promo) < (m.precio_general ?? m.precio_promo) ? f : m), conPrecio[0]);
+  const variosPrecios = new Set(conPrecio.map((f) => f.precio_general ?? f.precio_promo)).size > 1;
+  let resumen = null;
+  if (masBarata && variosPrecios) {
+    const cuando = dias.length > 1 && masBarata.fecha ? diaCorto(masBarata.fecha) : null;
+    const cuandoTxt = cuando ? (["Hoy", "Mañana"].includes(cuando) ? ` ${cuando.toLowerCase()}` : ` el ${cuando}`) : "";
+    resumen = el("span", { class: "insignia exito" },
+      `Más barato${cuandoTxt} en ${masBarata.cine.replace(/^Cinemark\s+/i, "")}: ${dinero(masBarata.precio_general ?? masBarata.precio_promo)}`);
+  }
 
   const info = el("div", { class: "info" },
     el("h1", { class: "titulo" }, p.titulo),
     el("p", { class: "meta" }, meta.map((m) => el("span", {}, m))),
-    bloqueRestriccion(p));
+    el("div", { class: "insignias" }, bloqueRestriccion(p), resumen));
 
   const lista = el("div", { class: "lista" });
 
@@ -183,7 +197,7 @@ function render() {
       const precio = precioDe(f);
       const esTop = hayVarios && precio === minimo;
       return el("div", { class: `celda${esTop ? " top" : ""}`, role: "cell", "data-etiqueta": etiqueta },
-        el("span", { class: "precio num", title: esTop ? "Más barato de la semana" : null }, f.error ? "Sin precio" : dinero(precio)),
+        el("span", { class: `precio num${esTop ? " barato" : ""}`, title: esTop ? "El más barato" : null }, f.error ? "Sin precio" : dinero(precio)),
         f.precio_promo != null && f.precio_general != null &&
           el("span", { class: "promo num" }, nombrePromo(f.promo_nombre), " ", el("strong", {}, dinero(f.precio_promo))),
         el("div", { class: "horarios" }, f.horarios.map((h) => hora(h, p.restriccion))));
@@ -200,7 +214,7 @@ function render() {
           return c;
         })));
       if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
-      root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista));
+      root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista, acciones));
       return;
     }
 
@@ -216,27 +230,30 @@ function render() {
     if (datos.nota) lista.append(el("p", { class: "pie" }, datos.nota));
   }
 
-  root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista));
+  root.replaceChildren(el("article", { class: "tarjeta" }, afiche, info, lista, acciones));
 }
 
 function aplicarContexto(ctx) {
   if (!ctx) return;
-  if (ctx.theme) {
-    applyDocumentTheme(ctx.theme);
-    document.documentElement.dataset.theme = ctx.theme;
-  }
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
 }
 
 const app = new App({ name: "cinemark-precios", version: "1.0.0" }, {}, { autoResize: true });
 
-app.ontoolinput = (params) => {
-  const a = params?.arguments ?? {};
-  if (!datos) {
-    root.replaceChildren(el("p", { class: "cargando" },
-      `Buscando ${a.pelicula ?? "funciones"}${a.ciudad ? ` en ${a.ciudad}` : ""}`));
-  }
+// Esqueleto con la misma forma que la tarjeta final (Claude recomienda esqueletos en vez de spinners).
+function esqueleto() {
+  const linea = (w, h = 12) => el("span", { class: "hueso", style: `width:${w};height:${h}px` });
+  return el("article", { class: "tarjeta", "aria-busy": "true", "aria-label": "Buscando funciones" },
+    el("div", { class: "columna-afiche" }, el("div", { class: "poster hueso" })),
+    el("div", { class: "info" }, linea("70%", 18), linea("55%"), linea("28%", 20)),
+    el("div", { class: "lista" },
+      [0, 1].map(() => el("div", { class: "hueso-fila" }, linea("30%"), linea("22%", 18), linea("60%")))));
+}
+
+app.ontoolinput = () => {
+  if (!datos) root.replaceChildren(esqueleto());
 };
 
 app.ontoolresult = (params) => {
@@ -263,5 +280,6 @@ app.ontoolcancelled = () => {
 
 app.onhostcontextchanged = aplicarContexto;
 
+root.replaceChildren(esqueleto());
 await app.connect();
 aplicarContexto(app.getHostContext());
