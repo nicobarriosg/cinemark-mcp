@@ -33,12 +33,6 @@ function duracion(min) {
   return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
 }
 
-function colorOcupacion(libres, cap) {
-  if (!cap) return "var(--color-border-primary)";
-  const r = libres / cap;
-  return r > 0.5 ? "var(--libre)" : r > 0.2 ? "var(--medio)" : "var(--lleno)";
-}
-
 function abreviaIdioma(i) {
   if (!i) return "";
   const n = i.toLowerCase();
@@ -61,10 +55,45 @@ async function abrir(url) {
   }
 }
 
+// Ícono de butaca de cine (respaldo, asiento y apoyabrazos), coloreado según disponibilidad.
+function butaca(color, etiqueta) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "butaca");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", etiqueta);
+  svg.style.color = color;
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute(
+    "d",
+    "M7.5 1.5h9a2 2 0 0 1 2 2V13h-13V3.5a2 2 0 0 1 2-2Z" + // respaldo alto
+      "M2.5 10h1.2A1.3 1.3 0 0 1 5 11.3V18H1.2v-6.7A1.3 1.3 0 0 1 2.5 10Z" + // apoyabrazos izq.
+      "M20.3 10h1.2a1.3 1.3 0 0 1 1.3 1.3V18H19v-6.7a1.3 1.3 0 0 1 1.3-1.3Z" + // apoyabrazos der.
+      "M6 14h12a.8.8 0 0 1 .8.8V18H5.2v-3.2A.8.8 0 0 1 6 14Z" + // asiento
+      "M2.2 19h2.6v3.5H2.2zM19.2 19h2.6v3.5h-2.6z" // patas
+  );
+  svg.append(path);
+  return svg;
+}
+
+const NIVELES = {
+  libre: { color: "var(--libre)", texto: "Hay buena disponibilidad" },
+  medio: { color: "var(--medio)", texto: "Se está llenando" },
+  lleno: { color: "var(--lleno)", texto: "Quedan pocas butacas" },
+};
+
+function nivelOcupacion(libres, cap) {
+  if (!cap) return null;
+  const r = libres / cap;
+  return r > 0.5 ? "libre" : r > 0.2 ? "medio" : "lleno";
+}
+
 function hora(h, restriccionPelicula) {
   const cap = h.capacidad ?? 0;
   const libres = Math.max(0, Math.min(h.butacas_disponibles ?? 0, cap || Infinity));
-  const ocupadas = cap ? 1 - libres / cap : 0;
+  const nivel = nivelOcupacion(libres, cap);
   // Marca solo las funciones cuya restricción difiere de la película completa.
   const marcaR = h.con_restriccion && !restriccionPelicula;
   const titulo = [cap ? `${libres} de ${cap} butacas libres` : null, marcaR ? "Función con restricción de distribuidora" : null]
@@ -72,12 +101,16 @@ function hora(h, restriccionPelicula) {
   return el(
     "span",
     { class: "hora num", title: titulo || null },
+    nivel ? butaca(NIVELES[nivel].color, `${NIVELES[nivel].texto}: ${libres} de ${cap} libres`) : null,
     el("b", {}, h.hora),
     el("small", {}, abreviaIdioma(h.idioma)),
-    marcaR ? el("span", { class: "r", "aria-label": "con restricción" }, "R") : el("span"),
-    el("span", { class: "ocupacion", "aria-hidden": "true" },
-      el("i", { style: `width:${Math.round(ocupadas * 100)}%;background:${colorOcupacion(libres, cap)}` }))
+    marcaR ? el("span", { class: "r", "aria-label": "con restricción" }, "R") : null
   );
+}
+
+function leyenda() {
+  return el("span", { class: "leyenda" },
+    Object.values(NIVELES).map((n) => el("span", {}, butaca(n.color, n.texto), n.texto.toLowerCase())));
 }
 
 function bloqueRestriccion(p) {
@@ -136,6 +169,7 @@ function render() {
 
     const cargo = filas.find((f) => f.cargo_servicio != null)?.cargo_servicio;
     lista.append(el("p", { class: "pie" },
+      leyenda(),
       [cargo != null ? `Precio de la entrada general con cargo por servicio incluido (${dinero(cargo)}).` : null,
        datos.nota ?? null,
        `${datos.cines_consultados} cines consultados.`].filter(Boolean).join(" ")));
