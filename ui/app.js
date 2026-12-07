@@ -110,13 +110,8 @@ function hora(h, restriccionPelicula) {
 
 function bloqueRestriccion(p) {
   if (p.restriccion == null) return null;
-  return p.restriccion
-    ? el("p", { class: "restriccion si" },
-        el("strong", {}, "Con restricción de distribuidora"),
-        el("span", {}, "No aplican convenios ni la mayoría de los descuentos."))
-    : el("p", { class: "restriccion no" },
-        el("strong", {}, "Sin restricción"),
-        el("span", {}, "Puedes usar tus convenios y descuentos."));
+  return el("p", { class: `restriccion ${p.restriccion ? "si" : "no"}` },
+    p.restriccion ? "Con restricción" : "Sin restricción");
 }
 
 function render() {
