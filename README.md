@@ -15,9 +15,7 @@ Flujo típico: `listar_cines` → `cartelera` → `funciones` → `precios`.
 
 ## Configuración
 
-`precios` necesita la variable `SALES_CHANNEL_TOKEN`: el código de 3 letras que cinemark.cl manda en la llamada a `/api/get-prices` (se ve en DevTools → Network al llegar a "Elija sus entradas").
-
-En Cloudflare: Worker → **Settings → Variables and Secrets → Add** → tipo *Text*, nombre `SALES_CHANNEL_TOKEN`. `keep_vars = true` en `wrangler.toml` hace que no se borre en cada deploy.
+No necesita configuración. `precios` usa el canal de venta web `WWW` (el mismo que cinemark.cl); se puede cambiar con la variable `SALES_CHANNEL_TOKEN` si Cinemark lo modifica.
 
 ## Uso
 

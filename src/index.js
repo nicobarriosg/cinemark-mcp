@@ -140,17 +140,13 @@ const TOOLS = [
       required: ["cine_id", "sesion_id"],
     },
     async run({ cine_id, sesion_id }, env) {
-      const token = env?.SALES_CHANNEL_TOKEN;
-      if (!token) {
-        throw new Error(
-          "Falta la variable SALES_CHANNEL_TOKEN en el Worker. Es el código de 3 letras que usa cinemark.cl en la llamada a /api/get-prices."
-        );
-      }
+      // Canal de venta web de cinemark.cl. Se puede sobrescribir con la variable SALES_CHANNEL_TOKEN.
+      const token = env?.SALES_CHANNEL_TOKEN || "WWW";
       const qs = new URLSearchParams({
         cinemaId: String(cine_id),
         sessionId: String(sesion_id),
         salesChannelToken: token,
-        memberId: "invitado",
+        memberId: "invited",
       });
       const categorias = await bff(`/get-prices?${qs}`);
       return categorias.map((c) => ({
@@ -255,7 +251,6 @@ export default {
         nombre: SERVER_INFO.name,
         mcp: `${url.origin}/mcp`,
         herramientas: TOOLS.map((t) => t.name),
-        precios_configurados: Boolean(env?.SALES_CHANNEL_TOKEN),
       });
     }
     return new Response("Not Found", { status: 404 });
