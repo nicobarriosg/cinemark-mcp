@@ -1,7 +1,7 @@
 name = "cinemark-mcp"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
 
-# Mantiene las variables definidas en el dashboard de Cloudflare
-# (SALES_CHANNEL_TOKEN) en cada deploy automático.
+# Mantiene variables definidas en el dashboard (ej. SALES_CHANNEL_TOKEN) en cada deploy.
 keep_vars = true

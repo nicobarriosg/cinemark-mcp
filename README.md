@@ -20,7 +20,7 @@ No necesita configuración. `precios` usa el canal de venta web `WWW` (el mismo 
 ## Uso
 
 - Estado: `https://<worker>.workers.dev/`
-- Endpoint MCP (Streamable HTTP): `https://<worker>.workers.dev/mcp`
+- Endpoint MCP (Streamable HTTP, SDK oficial vía `agents/mcp/server`): `https://<worker>.workers.dev/mcp`
 
 En Claude: **Configuración → Conectores → Agregar conector personalizado** y pegar la URL de `/mcp`.
 
